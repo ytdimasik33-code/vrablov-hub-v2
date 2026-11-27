@@ -1,0 +1,1466 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local HttpService = game:GetService("HttpService")
+local TeleportService = game:GetService("TeleportService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local guiParent = playerGui
+pcall(function()
+	local cg = game:GetService("CoreGui")
+	local probe = Instance.new("Folder")
+	probe.Parent = cg
+	probe:Destroy()
+	guiParent = cg
+end)
+
+for _, parentObj in ipairs({ guiParent, playerGui }) do
+	pcall(function()
+		for _, g in ipairs(parentObj:GetChildren()) do
+			if g.Name == "VrablovHub" then
+				g:Destroy()
+			end
+		end
+	end)
+end
+
+if _G.VrablovAimConn then
+	pcall(function() _G.VrablovAimConn:Disconnect() end)
+	_G.VrablovAimConn = nil
+end
+
+local function copyToClipboardSafe(txt)
+	local ok = pcall(function()
+		if setclipboard then
+			setclipboard(txt)
+		elseif toclipboard then
+			toclipboard(txt)
+		else
+			error("No clipboard")
+		end
+	end)
+	return ok
+end
+
+local function safeRun(fn)
+	local ok, err = pcall(fn)
+	if not ok then
+		warn("[VrablovHub]", tostring(err))
+	end
+	return ok
+end
+
+local HOME_SAVE_FILE = "VrablovHub_HomeScripts.json"
+local AUTOEXEC_FLAG_FILE = "VrablovHub_AutoExecEnabled.txt"
+local AUTOEXEC_SCRIPT_PATH = "autoexec/VrablovHub_AutoExec.lua"
+
+local function hasFileIO()
+	return type(writefile) == "function" and type(readfile) == "function" and type(isfile) == "function"
+end
+
+local function getQueueTeleportFn()
+	if type(queue_on_teleport) == "function" then return queue_on_teleport end
+	if type(queueonteleport) == "function" then return queueonteleport end
+	if syn and type(syn.queue_on_teleport) == "function" then return syn.queue_on_teleport end
+	return nil
+end
+
+local function isAutoExecEnabled()
+	if not hasFileIO() then return true end
+	local ok, raw = pcall(function()
+		if not isfile(AUTOEXEC_FLAG_FILE) then return "true" end
+		return readfile(AUTOEXEC_FLAG_FILE)
+	end)
+	if not ok or type(raw) ~= "string" then return true end
+	return raw:gsub("%s+", ""):lower() ~= "false"
+end
+
+local function syncAutoExec(enabled)
+	if hasFileIO() then
+		pcall(function()
+			writefile(AUTOEXEC_FLAG_FILE, enabled and "true" or "false")
+		end)
+		if enabled then
+			pcall(function()
+				if type(makefolder) == "function" and not (type(isfolder) == "function" and isfolder("autoexec")) then
+					pcall(makefolder, "autoexec")
+				end
+			end)
+			local bootCode = [[
+if not _G.__VrablovHubBooted then
+	_G.__VrablovHubBooted = true
+	task.spawn(function()
+		task.wait(1)
+		_G.__VrablovHubBooted = nil
+	end)
+	local ok, raw = pcall(function()
+		if isfile and readfile and isfile("VrablovHub_FullCode.lua") then
+			return readfile("VrablovHub_FullCode.lua")
+		end
+		return nil
+	end)
+	if ok and type(raw) == "string" and #raw > 0 and loadstring then
+		local fn = loadstring(raw)
+		if fn then pcall(fn) end
+	end
+end
+]]
+			pcall(function()
+				writefile("VrablovHub_FullCode.lua", _G.__VrablovFullLuaCode or "")
+				writefile(AUTOEXEC_SCRIPT_PATH, bootCode)
+			end)
+		else
+			pcall(function()
+				if type(delfile) == "function" and isfile(AUTOEXEC_SCRIPT_PATH) then
+					delfile(AUTOEXEC_SCRIPT_PATH)
+				end
+			end)
+		end
+	end
+
+	local qFn = getQueueTeleportFn()
+	if enabled and qFn and type(_G.__VrablovFullLuaCode) == "string" and #_G.__VrablovFullLuaCode > 0 then
+		pcall(function()
+			qFn(_G.__VrablovFullLuaCode)
+		end)
+	end
+end
+
+local function saveHomeToDisk(tbl)
+	if not hasFileIO() then return false end
+	local ok = pcall(function()
+		local encoded = HttpService:JSONEncode(tbl)
+		writefile(HOME_SAVE_FILE, encoded)
+	end)
+	return ok
+end
+
+local function loadHomeFromDisk()
+	if not hasFileIO() then return nil end
+	local ok, raw = pcall(function()
+		if not isfile(HOME_SAVE_FILE) then return nil end
+		return readfile(HOME_SAVE_FILE)
+	end)
+	if not ok or type(raw) ~= "string" or raw == "" then return nil end
+	local dOk, decoded = pcall(function() return HttpService:JSONDecode(raw) end)
+	if not dOk or type(decoded) ~= "table" then return nil end
+	local clean = {}
+	for _, entry in ipairs(decoded) do
+		if type(entry) == "table" and type(entry.code) == "string" and entry.code ~= "" then
+			local eName = tostring(entry.name or "Скрипт")
+			if not eName:lower():find("infinite yield", 1, true) then
+				table.insert(clean, {
+					name = eName,
+					code = entry.code
+				})
+			end
+		end
+	end
+	return clean
+end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "VrablovHub"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.DisplayOrder = 999999
+ScreenGui.Parent = guiParent
+
+local function makeMovable(obj, handle)
+	local dragging = false
+	local activeInput = nil
+	local dragStart = Vector2.zero
+	local startPos = obj.Position
+	local moved = false
+
+	handle.InputBegan:Connect(function(input)
+		if not dragging and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+			dragging = true
+			activeInput = input
+			moved = false
+			dragStart = Vector2.new(input.Position.X, input.Position.Y)
+			startPos = obj.Position
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and input == activeInput and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local cur = Vector2.new(input.Position.X, input.Position.Y)
+			local delta = cur - dragStart
+			if delta.Magnitude > 10 then
+				moved = true
+			end
+			obj.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if dragging and input == activeInput then
+			dragging = false
+			activeInput = nil
+		end
+	end)
+
+	return function()
+		return moved
+	end
+end
+
+local OpenBtn = Instance.new("TextButton")
+OpenBtn.Name = "OpenBtn"
+OpenBtn.Size = UDim2.new(0, 50, 0, 50)
+OpenBtn.Position = UDim2.new(0, 15, 0.5, -25)
+OpenBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+OpenBtn.Text = "V"
+OpenBtn.TextColor3 = Color3.fromRGB(0, 200, 255)
+OpenBtn.TextSize = 26
+OpenBtn.Font = Enum.Font.GothamBold
+OpenBtn.ZIndex = 200
+OpenBtn.Parent = ScreenGui
+Instance.new("UICorner", OpenBtn).CornerRadius = UDim.new(1, 0)
+local wasOpenDragged = makeMovable(OpenBtn, OpenBtn)
+
+local Frame = Instance.new("Frame")
+Frame.Name = "MainFrame"
+Frame.Size = UDim2.new(0, 500, 0, 400)
+Frame.Position = UDim2.new(0, 80, 0.5, -200)
+Frame.BackgroundColor3 = Color3.fromRGB(20, 20, 28)
+Frame.BorderSizePixel = 0
+Frame.Visible = false
+Frame.ZIndex = 50
+Frame.Parent = ScreenGui
+Instance.new("UICorner", Frame).CornerRadius = UDim.new(0, 12)
+local mainStroke = Instance.new("UIStroke", Frame)
+mainStroke.Color = Color3.fromRGB(0, 200, 255)
+mainStroke.Thickness = 1.5
+
+local Title = Instance.new("TextLabel")
+Title.Name = "Title"
+Title.Size = UDim2.new(1, -44, 0, 38)
+Title.Position = UDim2.new(0, 0, 0, 0)
+Title.BackgroundColor3 = Color3.fromRGB(30, 30, 42)
+Title.Text = "  Vrablov Hub V2"
+Title.TextColor3 = Color3.fromRGB(0, 200, 255)
+Title.TextSize = 17
+Title.Font = Enum.Font.GothamBold
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Active = true
+Title.ZIndex = 55
+Title.Parent = Frame
+Instance.new("UICorner", Title).CornerRadius = UDim.new(0, 12)
+makeMovable(Frame, Title)
+
+local holdGrav, gravVal = false, nil
+local gHold, gInp
+local function setHoldGrav(state)
+	holdGrav = state
+	gravVal = holdGrav and (tonumber(gInp and gInp.Text) or workspace.Gravity) or nil
+	if gHold then
+		gHold.Text = holdGrav and "🔒 Держать: Вкл" or "🔒 Держать: Выкл"
+		gHold.BackgroundColor3 = holdGrav and Color3.fromRGB(0, 170, 0) or Color3.fromRGB(150, 100, 0)
+	end
+end
+
+local aimOn, mode, selPlr, randPlr, randTimer = false, "Closest", nil, nil, 0
+
+local function cleanupHub()
+	aimOn = false
+	holdGrav = false
+	gravVal = nil
+	if _G.VrablovAimConn then
+		pcall(function() _G.VrablovAimConn:Disconnect() end)
+		_G.VrablovAimConn = nil
+	end
+	pcall(function() ScreenGui:Destroy() end)
+end
+
+local HideBtn = Instance.new("TextButton")
+HideBtn.Name = "HideBtn"
+HideBtn.Size = UDim2.new(0, 28, 0, 28)
+HideBtn.Position = UDim2.new(1, -36, 0, 5)
+HideBtn.BackgroundColor3 = Color3.fromRGB(55, 55, 75)
+HideBtn.Text = "—"
+HideBtn.TextColor3 = Color3.new(1, 1, 1)
+HideBtn.Font = Enum.Font.GothamBold
+HideBtn.ZIndex = 60
+HideBtn.Parent = Frame
+Instance.new("UICorner", HideBtn).CornerRadius = UDim.new(1, 0)
+HideBtn.MouseButton1Click:Connect(function()
+	Frame.Visible = false
+end)
+
+local SideBar = Instance.new("Frame")
+SideBar.Name = "SideBar"
+SideBar.Size = UDim2.new(0, 54, 1, -44)
+SideBar.Position = UDim2.new(1, -58, 0, 42)
+SideBar.BackgroundColor3 = Color3.fromRGB(26, 27, 38)
+SideBar.BorderSizePixel = 0
+SideBar.ZIndex = 55
+SideBar.Parent = Frame
+Instance.new("UICorner", SideBar).CornerRadius = UDim.new(0, 10)
+
+local ContentArea = Instance.new("Frame")
+ContentArea.Name = "ContentArea"
+ContentArea.Size = UDim2.new(1, -72, 1, -44)
+ContentArea.Position = UDim2.new(0, 6, 0, 42)
+ContentArea.BackgroundTransparency = 1
+ContentArea.BorderSizePixel = 0
+ContentArea.ZIndex = 55
+ContentArea.Parent = Frame
+
+local pages = {}
+local tabButtons = {}
+
+local function createPage(name)
+	local p = Instance.new("Frame")
+	p.Name = name
+	p.Size = UDim2.new(1, 0, 1, 0)
+	p.BackgroundTransparency = 1
+	p.Visible = false
+	p.ZIndex = 56
+	p.Parent = ContentArea
+	pages[name] = p
+	return p
+end
+
+local pageScript   = createPage("Script")
+local pageHome     = createPage("Home")
+local pageCode     = createPage("Code")
+local pageSearch   = createPage("Search")
+local pageSettings = createPage("Settings")
+
+local function selectTab(name)
+	for k, p in pairs(pages) do
+		p.Visible = (k == name)
+	end
+	for k, btn in pairs(tabButtons) do
+		local active = (k == name)
+		btn.BackgroundColor3 = active and Color3.fromRGB(0, 145, 215) or Color3.fromRGB(38, 40, 56)
+		btn.TextColor3 = active and Color3.new(1, 1, 1) or Color3.fromRGB(185, 195, 225)
+	end
+end
+
+local tabDefs = {
+	{ key = "Script",   icon = "⚡", y = 6 },
+	{ key = "Home",     icon = "🏠", y = 50 },
+	{ key = "Code",     icon = ">_", y = 94 },
+	{ key = "Search",   icon = "🔍", y = 138 },
+	{ key = "Settings", icon = "⚙",  y = 182 },
+}
+
+for _, def in ipairs(tabDefs) do
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0, 40, 0, 40)
+	b.Position = UDim2.new(0.5, -20, 0, def.y)
+	b.BackgroundColor3 = Color3.fromRGB(38, 40, 56)
+	b.Text = def.icon
+	b.TextColor3 = Color3.fromRGB(185, 195, 225)
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 16
+	b.ZIndex = 60
+	b.Parent = SideBar
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 10)
+	tabButtons[def.key] = b
+	b.MouseButton1Click:Connect(function()
+		selectTab(def.key)
+	end)
+end
+
+local ExitAllBtn = Instance.new("TextButton")
+ExitAllBtn.Name = "ExitAllBtn"
+ExitAllBtn.Size = UDim2.new(0, 40, 0, 40)
+ExitAllBtn.Position = UDim2.new(0.5, -20, 1, -46)
+ExitAllBtn.BackgroundColor3 = Color3.fromRGB(205, 55, 65)
+ExitAllBtn.Text = "✕"
+ExitAllBtn.TextColor3 = Color3.new(1, 1, 1)
+ExitAllBtn.Font = Enum.Font.GothamBold
+ExitAllBtn.TextSize = 18
+ExitAllBtn.ZIndex = 60
+ExitAllBtn.Parent = SideBar
+Instance.new("UICorner", ExitAllBtn).CornerRadius = UDim.new(0, 10)
+ExitAllBtn.MouseButton1Click:Connect(cleanupHub)
+
+local function executeLuaCode(srcText, onStatus)
+	local trimmed = tostring(srcText or ""):gsub("^%s+", ""):gsub("%s+$", "")
+	if trimmed == "" then
+		if onStatus then onStatus("Код пустой", true) end
+		return false
+	end
+	if not loadstring then
+		if onStatus then onStatus("loadstring не поддерживается", true) end
+		return false
+	end
+	local fn, compileErr = loadstring(trimmed)
+	if not fn then
+		if onStatus then onStatus("Ошибка кода: " .. tostring(compileErr):sub(1, 38), true) end
+		return false
+	end
+	local execOk, execErr = pcall(fn)
+	if execOk then
+		if onStatus then onStatus("Скрипт успешно запущен!", false) end
+		return true
+	else
+		if onStatus then onStatus("Ошибка запуска: " .. tostring(execErr):sub(1, 38), true) end
+		return false
+	end
+end
+
+local defaultHomeScripts = {}
+local savedScripts = loadHomeFromDisk() or defaultHomeScripts
+if hasFileIO() and isfile(HOME_SAVE_FILE) then
+	saveHomeToDisk(savedScripts)
+end
+local rebuildSavedList = function() end
+local homeStatus
+
+local function addSavedScriptEntry(scriptName, scriptCode)
+	local nTxt = tostring(scriptName or ""):gsub("^%s+", ""):gsub("%s+$", "")
+	local cTxt = tostring(scriptCode or ""):gsub("^%s+", ""):gsub("%s+$", "")
+	if cTxt == "" then
+		return false
+	end
+	table.insert(savedScripts, {
+		name = (nTxt ~= "" and nTxt or ("Скрипт #" .. tostring(#savedScripts + 1))),
+		code = cTxt
+	})
+	saveHomeToDisk(savedScripts)
+	rebuildSavedList()
+	return true
+end
+
+-- ==================== ВКЛАДКА 1: СКРИПТ ====================
+safeRun(function()
+	local Scroll = Instance.new("ScrollingFrame")
+	Scroll.Size = UDim2.new(1, 0, 1, 0)
+	Scroll.BackgroundTransparency = 1
+	Scroll.BorderSizePixel = 0
+	Scroll.ScrollBarThickness = 5
+	Scroll.CanvasSize = UDim2.new(0, 0, 0, 620)
+	Scroll.ZIndex = 57
+	Scroll.Parent = pageScript
+	local List = Instance.new("UIListLayout", Scroll)
+	List.SortOrder = Enum.SortOrder.LayoutOrder
+	List.Padding = UDim.new(0, 8)
+
+	local gBox = Instance.new("Frame", Scroll)
+	gBox.Size = UDim2.new(1, -6, 0, 76)
+	gBox.LayoutOrder = 1
+	gBox.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
+	gBox.ZIndex = 58
+	Instance.new("UICorner", gBox).CornerRadius = UDim.new(0, 8)
+
+	gInp = Instance.new("TextBox", gBox)
+	gInp.Size = UDim2.new(0.68, -8, 0, 26)
+	gInp.Position = UDim2.new(0, 6, 0, 6)
+	gInp.BackgroundColor3 = Color3.fromRGB(55, 55, 75)
+	gInp.Text = tostring(workspace.Gravity)
+	gInp.TextColor3 = Color3.new(1, 1, 1)
+	gInp.Font = Enum.Font.Gotham
+	gInp.TextSize = 13
+	gInp.ClearTextOnFocus = false
+	gInp.ZIndex = 59
+	Instance.new("UICorner", gInp).CornerRadius = UDim.new(0, 6)
+
+	local gSet = Instance.new("TextButton", gBox)
+	gSet.Size = UDim2.new(0.30, 0, 0, 26)
+	gSet.Position = UDim2.new(0.69, 2, 0, 6)
+	gSet.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+	gSet.Text = "Гравитация"
+	gSet.TextColor3 = Color3.new(1, 1, 1)
+	gSet.Font = Enum.Font.GothamBold
+	gSet.TextSize = 12
+	gSet.ZIndex = 59
+	Instance.new("UICorner", gSet).CornerRadius = UDim.new(0, 6)
+	gSet.MouseButton1Click:Connect(function()
+		local n = tonumber(gInp.Text)
+		if n and n >= 0 then workspace.Gravity = n end
+	end)
+
+	gHold = Instance.new("TextButton", gBox)
+	gHold.Size = UDim2.new(1, -12, 0, 28)
+	gHold.Position = UDim2.new(0, 6, 0, 40)
+	gHold.BackgroundColor3 = Color3.fromRGB(150, 100, 0)
+	gHold.Text = "🔒 Держать: Выкл"
+	gHold.TextColor3 = Color3.new(1, 1, 1)
+	gHold.Font = Enum.Font.GothamBold
+	gHold.TextSize = 12
+	gHold.ZIndex = 59
+	Instance.new("UICorner", gHold).CornerRadius = UDim.new(0, 6)
+	gHold.MouseButton1Click:Connect(function() setHoldGrav(not holdGrav) end)
+
+	RunService.Heartbeat:Connect(function()
+		if holdGrav and gravVal and workspace.Gravity ~= gravVal then
+			workspace.Gravity = gravVal
+		end
+	end)
+
+	local tBtn
+	local miniBtn, miniStroke, boundFunc = nil, nil, "Aimbot"
+
+	local function syncMiniVisual()
+		if not miniBtn or not miniBtn.Visible then return end
+		local active = (boundFunc == "Aimbot" and aimOn) or (boundFunc == "HoldGrav" and holdGrav)
+		miniBtn.BackgroundColor3 = active and Color3.fromRGB(30, 75, 50) or Color3.fromRGB(35, 35, 48)
+		if miniStroke then
+			miniStroke.Color = active and Color3.fromRGB(0, 255, 130) or Color3.fromRGB(0, 200, 255)
+		end
+		miniBtn.Text = (boundFunc == "Aimbot") and "🎯" or "🔒"
+	end
+
+	local function setAimbot(state)
+		aimOn = state
+		if not aimOn then
+			randPlr = nil
+			randTimer = 0
+		end
+		if tBtn then
+			tBtn.Text = aimOn and "🎯 Аимбот [ ON ]" or "🎯 Аимбот [ OFF ]"
+			tBtn.TextColor3 = aimOn and Color3.fromRGB(0, 255, 130) or Color3.fromRGB(220, 220, 220)
+			tBtn.BackgroundColor3 = aimOn and Color3.fromRGB(30, 50, 45) or Color3.fromRGB(35, 35, 48)
+		end
+		syncMiniVisual()
+	end
+
+	local origSetHoldGrav = setHoldGrav
+	setHoldGrav = function(state)
+		origSetHoldGrav(state)
+		syncMiniVisual()
+	end
+
+	local row = Instance.new("Frame", Scroll)
+	row.Size = UDim2.new(1, -6, 0, 38)
+	row.LayoutOrder = 2
+	row.BackgroundTransparency = 1
+	row.ZIndex = 58
+
+	tBtn = Instance.new("TextButton", row)
+	tBtn.Size = UDim2.new(1, -44, 1, 0)
+	tBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
+	tBtn.Text = "🎯 Аимбот [ OFF ]"
+	tBtn.TextColor3 = Color3.fromRGB(220, 220, 220)
+	tBtn.Font = Enum.Font.GothamBold
+	tBtn.TextSize = 14
+	tBtn.ZIndex = 59
+	Instance.new("UICorner", tBtn).CornerRadius = UDim.new(0, 8)
+
+	local gBtn = Instance.new("TextButton", row)
+	gBtn.Size = UDim2.new(0, 38, 1, 0)
+	gBtn.Position = UDim2.new(1, -38, 0, 0)
+	gBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 62)
+	gBtn.Text = "⚙"
+	gBtn.TextColor3 = Color3.fromRGB(0, 200, 255)
+	gBtn.Font = Enum.Font.GothamBold
+	gBtn.TextSize = 16
+	gBtn.ZIndex = 59
+	Instance.new("UICorner", gBtn).CornerRadius = UDim.new(0, 8)
+
+	local drop = Instance.new("Frame", Scroll)
+	drop.Size = UDim2.new(1, -6, 0, 210)
+	drop.LayoutOrder = 3
+	drop.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
+	drop.Visible = false
+	drop.ZIndex = 58
+	Instance.new("UICorner", drop).CornerRadius = UDim.new(0, 8)
+
+	local function mBtn(txt, y)
+		local b = Instance.new("TextButton", drop)
+		b.Size = UDim2.new(1, -12, 0, 24)
+		b.Position = UDim2.new(0, 6, 0, y)
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 12
+		b.ZIndex = 59
+		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+		return b
+	end
+	local bRand, bClose, bFar = mBtn("🎲 Рандомно", 6), mBtn("📍 Ближайшие", 34), mBtn("🔭 Дальние", 62)
+
+	local pSc = Instance.new("ScrollingFrame", drop)
+	pSc.Size = UDim2.new(1, -12, 0, 112)
+	pSc.Position = UDim2.new(0, 6, 0, 92)
+	pSc.BackgroundColor3 = Color3.fromRGB(22, 22, 32)
+	pSc.BorderSizePixel = 0
+	pSc.ScrollBarThickness = 4
+	pSc.ZIndex = 59
+	Instance.new("UICorner", pSc).CornerRadius = UDim.new(0, 6)
+	Instance.new("UIListLayout", pSc).SortOrder = Enum.SortOrder.LayoutOrder
+
+	local pMap = {}
+	local function locked() return selPlr ~= nil and selPlr.Parent == Players end
+	local function paint()
+		local lk = locked()
+		for k, v in pairs({Random={bRand,"🎲 Рандомно"}, Closest={bClose,"📍 Ближайшие"}, Farthest={bFar,"🔭 Дальние"}}) do
+			local b, t = v[1], v[2]
+			if not lk and mode == k then
+				b.BackgroundColor3 = Color3.fromRGB(30, 65, 45)
+				b.TextColor3 = Color3.fromRGB(0, 255, 130)
+				b.Text = t .. " [ON]"
+			elseif lk then
+				b.BackgroundColor3 = Color3.fromRGB(32, 32, 42)
+				b.TextColor3 = Color3.fromRGB(110, 110, 130)
+				b.Text = t .. " [ЗАБЛОК]"
+			else
+				b.BackgroundColor3 = Color3.fromRGB(45, 45, 62)
+				b.TextColor3 = Color3.fromRGB(220, 220, 220)
+				b.Text = t .. " [OFF]"
+			end
+		end
+		for plr, b in pairs(pMap) do
+			if b.Parent then
+				local s = (selPlr == plr)
+				b.BackgroundColor3 = s and Color3.fromRGB(30, 65, 45) or Color3.fromRGB(45, 45, 62)
+				b.TextColor3 = s and Color3.fromRGB(0, 255, 130) or Color3.fromRGB(220, 220, 220)
+			end
+		end
+	end
+	local function setM(m)
+		if locked() then paint(); return end
+		selPlr = nil; mode = m; randPlr = nil; randTimer = 0; paint()
+	end
+	local function fillPlrs()
+		for _, c in ipairs(pSc:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
+		pMap = {}; local n = 0
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= player then
+				n = n + 1
+				local b = Instance.new("TextButton", pSc)
+				b.Size = UDim2.new(1, -4, 0, 22)
+				b.LayoutOrder = n
+				b.BackgroundColor3 = Color3.fromRGB(45, 45, 62)
+				b.Text = p.Name
+				b.TextColor3 = Color3.fromRGB(220, 220, 220)
+				b.Font = Enum.Font.Gotham
+				b.TextSize = 12
+				b.ZIndex = 60
+				Instance.new("UICorner", b).CornerRadius = UDim.new(0, 5)
+				pMap[p] = b
+				b.MouseButton1Click:Connect(function()
+					if selPlr == p then selPlr = nil; mode = mode or "Closest"
+					else selPlr = p; mode = nil; randPlr = nil end
+					paint()
+				end)
+			end
+		end
+		pSc.CanvasSize = UDim2.new(0, 0, 0, n * 24 + 4); paint()
+	end
+
+	tBtn.MouseButton1Click:Connect(function() setAimbot(not aimOn) end)
+	gBtn.MouseButton1Click:Connect(function() drop.Visible = not drop.Visible; if drop.Visible then fillPlrs() end end)
+	bRand.MouseButton1Click:Connect(function() setM("Random") end)
+	bClose.MouseButton1Click:Connect(function() setM("Closest") end)
+	bFar.MouseButton1Click:Connect(function() setM("Farthest") end)
+	Players.PlayerAdded:Connect(function() if drop.Visible then fillPlrs() end end)
+	Players.PlayerRemoving:Connect(function(p) if selPlr == p then selPlr = nil; mode = mode or "Closest" end; if drop.Visible then fillPlrs() end end)
+	fillPlrs()
+
+	miniBtn = Instance.new("TextButton", ScreenGui)
+	miniBtn.Size = UDim2.new(0, 44, 0, 44)
+	miniBtn.Position = UDim2.new(0.5, -22, 0.5, -22)
+	miniBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
+	miniBtn.Text = "🎯"
+	miniBtn.TextColor3 = Color3.fromRGB(0, 200, 255)
+	miniBtn.TextSize = 18
+	miniBtn.Font = Enum.Font.GothamBold
+	miniBtn.Visible = false
+	miniBtn.ZIndex = 210
+	Instance.new("UICorner", miniBtn).CornerRadius = UDim.new(1, 0)
+	miniStroke = Instance.new("UIStroke", miniBtn); miniStroke.Color = Color3.fromRGB(0, 200, 255); miniStroke.Thickness = 2
+
+	local wasMiniDragged = makeMovable(miniBtn, miniBtn)
+	miniBtn.MouseButton1Click:Connect(function()
+		if wasMiniDragged() then return end
+		if boundFunc == "Aimbot" then setAimbot(not aimOn)
+		elseif boundFunc == "HoldGrav" then setHoldGrav(not holdGrav) end
+	end)
+
+	local addMiniBtn = Instance.new("TextButton", Scroll)
+	addMiniBtn.Size = UDim2.new(1, -6, 0, 36); addMiniBtn.LayoutOrder = 4
+	addMiniBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 65); addMiniBtn.Text = "➕ Добавить маленькую кнопку"
+	addMiniBtn.TextColor3 = Color3.fromRGB(0, 200, 255); addMiniBtn.Font = Enum.Font.GothamBold; addMiniBtn.TextSize = 12
+	addMiniBtn.TextWrapped = true; addMiniBtn.ZIndex = 59
+	Instance.new("UICorner", addMiniBtn).CornerRadius = UDim.new(0, 8)
+
+	local pickHolder = Instance.new("Frame", Scroll)
+	pickHolder.Size = UDim2.new(1, -6, 0, 68); pickHolder.LayoutOrder = 5
+	pickHolder.BackgroundColor3 = Color3.fromRGB(28, 28, 38); pickHolder.Visible = false; pickHolder.ZIndex = 58
+	Instance.new("UICorner", pickHolder).CornerRadius = UDim.new(0, 8)
+
+	local pickAim = Instance.new("TextButton", pickHolder)
+	pickAim.Size = UDim2.new(1, -12, 0, 26); pickAim.Position = UDim2.new(0, 6, 0, 6)
+	pickAim.BackgroundColor3 = Color3.fromRGB(45, 45, 62); pickAim.Text = "🎯 Аимбот"
+	pickAim.TextColor3 = Color3.fromRGB(0, 255, 130); pickAim.Font = Enum.Font.GothamBold; pickAim.TextSize = 12; pickAim.ZIndex = 59
+	Instance.new("UICorner", pickAim).CornerRadius = UDim.new(0, 6)
+
+	local pickGrav = Instance.new("TextButton", pickHolder)
+	pickGrav.Size = UDim2.new(1, -12, 0, 26); pickGrav.Position = UDim2.new(0, 6, 0, 36)
+	pickGrav.BackgroundColor3 = Color3.fromRGB(45, 45, 62); pickGrav.Text = "🔒 Держать гравитацию"
+	pickGrav.TextColor3 = Color3.fromRGB(220, 220, 220); pickGrav.Font = Enum.Font.GothamBold; pickGrav.TextSize = 12; pickGrav.ZIndex = 59
+	Instance.new("UICorner", pickGrav).CornerRadius = UDim.new(0, 6)
+
+	addMiniBtn.MouseButton1Click:Connect(function()
+		pickHolder.Visible = not pickHolder.Visible
+		addMiniBtn.Text = pickHolder.Visible and "Выберите функцию, которую хотите сделать маленькой кнопкой" or "➕ Добавить маленькую кнопку"
+	end)
+
+	local function spawnMiniFor(funcKey)
+		boundFunc = funcKey
+		miniBtn.Position = UDim2.new(0.5, -22, 0.5, -22)
+		miniBtn.Visible = true
+		syncMiniVisual()
+		pickHolder.Visible = false
+		addMiniBtn.Text = "➕ Добавить маленькую кнопку"
+	end
+
+	pickAim.MouseButton1Click:Connect(function() spawnMiniFor("Aimbot") end)
+	pickGrav.MouseButton1Click:Connect(function() spawnMiniFor("HoldGrav") end)
+
+	local fixMoveBtn = Instance.new("TextButton", Scroll)
+	fixMoveBtn.Size = UDim2.new(1, -6, 0, 36); fixMoveBtn.LayoutOrder = 6
+	fixMoveBtn.BackgroundColor3 = Color3.fromRGB(45, 95, 70); fixMoveBtn.Text = "🛠 Починить движение персонажа"
+	fixMoveBtn.TextColor3 = Color3.new(1, 1, 1); fixMoveBtn.Font = Enum.Font.GothamBold; fixMoveBtn.TextSize = 12; fixMoveBtn.ZIndex = 59
+	Instance.new("UICorner", fixMoveBtn).CornerRadius = UDim.new(0, 8)
+	fixMoveBtn.MouseButton1Click:Connect(function()
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hum then
+			hum.PlatformStand = false; hum.Sit = false; hum.WalkSpeed = 16; hum.UseJumpPower = true; hum.JumpPower = 50
+			hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+		end
+		if hrp and hrp:IsA("BasePart") then hrp.Anchored = false end
+	end)
+
+	local function partOf(p)
+		if not p or not p.Character then return nil end
+		local h = p.Character:FindFirstChildOfClass("Humanoid")
+		if not h or h.Health <= 0 then return nil end
+		return p.Character:FindFirstChild("Head") or p.Character:FindFirstChild("HumanoidRootPart")
+	end
+
+	_G.VrablovAimConn = RunService.RenderStepped:Connect(function(dt)
+		if not aimOn then return end
+		local cam = workspace.CurrentCamera; if not cam then return end
+		local pt
+		if locked() then pt = partOf(selPlr)
+		elseif mode then
+			local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			local orig = r and r.Position or cam.CFrame.Position
+			local arr = {}
+			for _, p in ipairs(Players:GetPlayers()) do
+				local x = partOf(p); if p ~= player and x then table.insert(arr, {p=p, x=x, d=(x.Position - orig).Magnitude}) end
+			end
+			if #arr > 0 then
+				if mode == "Closest" then table.sort(arr, function(a,b) return a.d < b.d end); pt = arr[1].x
+				elseif mode == "Farthest" then table.sort(arr, function(a,b) return a.d > b.d end); pt = arr[1].x
+				elseif mode == "Random" then
+					randTimer = randTimer - dt
+					if not partOf(randPlr) or randTimer <= 0 then randPlr = arr[math.random(1, #arr)].p; randTimer = 2.5 end
+					pt = partOf(randPlr)
+				end
+			end
+		end
+		if pt then cam.CFrame = CFrame.new(cam.CFrame.Position, pt.Position) end
+	end)
+end)
+
+-- ==================== ВКЛАДКА 2: ДОМ ====================
+safeRun(function()
+	local homeTitle = Instance.new("TextLabel", pageHome)
+	homeTitle.Size = UDim2.new(1, -36, 0, 26); homeTitle.BackgroundTransparency = 1
+	homeTitle.Text = "🏠 Дом — Сохранённые скрипты"; homeTitle.TextColor3 = Color3.fromRGB(0, 200, 255)
+	homeTitle.Font = Enum.Font.GothamBold; homeTitle.TextSize = 14; homeTitle.TextXAlignment = Enum.TextXAlignment.Left; homeTitle.ZIndex = 58
+
+	local homeDBtn = Instance.new("TextButton", pageHome)
+	homeDBtn.Name = "HomeQuickAddD"
+	homeDBtn.Size = UDim2.new(0, 28, 0, 26); homeDBtn.Position = UDim2.new(1, -28, 0, 0)
+	homeDBtn.BackgroundColor3 = Color3.fromRGB(0, 155, 110); homeDBtn.Text = "D"
+	homeDBtn.TextColor3 = Color3.new(1, 1, 1); homeDBtn.Font = Enum.Font.GothamBold; homeDBtn.TextSize = 13; homeDBtn.ZIndex = 65
+	Instance.new("UICorner", homeDBtn).CornerRadius = UDim.new(0, 7)
+
+	local saveNameInp = Instance.new("TextBox", pageHome)
+	saveNameInp.Size = UDim2.new(0.45, -4, 0, 28); saveNameInp.Position = UDim2.new(0, 0, 0, 30)
+	saveNameInp.BackgroundColor3 = Color3.fromRGB(35, 38, 54); saveNameInp.PlaceholderText = "Название..."
+	saveNameInp.PlaceholderColor3 = Color3.fromRGB(135, 145, 180); saveNameInp.Text = ""
+	saveNameInp.TextColor3 = Color3.new(1, 1, 1); saveNameInp.Font = Enum.Font.Gotham; saveNameInp.TextSize = 12; saveNameInp.ClearTextOnFocus = false; saveNameInp.ZIndex = 58
+	Instance.new("UICorner", saveNameInp).CornerRadius = UDim.new(0, 7)
+
+	local saveCodeInp = Instance.new("TextBox", pageHome)
+	saveCodeInp.Size = UDim2.new(0.55, -4, 0, 28); saveCodeInp.Position = UDim2.new(0.45, 4, 0, 30)
+	saveCodeInp.BackgroundColor3 = Color3.fromRGB(35, 38, 54); saveCodeInp.PlaceholderText = "Код или loadstring(...)"
+	saveCodeInp.PlaceholderColor3 = Color3.fromRGB(135, 145, 180); saveCodeInp.Text = ""
+	saveCodeInp.TextColor3 = Color3.new(1, 1, 1); saveNameInp.Font = Enum.Font.Gotham; saveCodeInp.TextSize = 12; saveCodeInp.ClearTextOnFocus = false; saveCodeInp.ZIndex = 58
+	Instance.new("UICorner", saveCodeInp).CornerRadius = UDim.new(0, 7)
+
+	homeDBtn.MouseButton1Click:Connect(function()
+		if saveNameInp.Text == "" then
+			saveNameInp.Text = "Скрипт #" .. tostring(#savedScripts + 1)
+		end
+		saveCodeInp:CaptureFocus()
+		if homeStatus then
+			homeStatus.Text = "D: вставь код в поле и нажми «+ Сохранить в Дом»"
+			homeStatus.TextColor3 = Color3.fromRGB(110, 255, 170)
+		end
+	end)
+
+	local saveAddBtn = Instance.new("TextButton", pageHome)
+	saveAddBtn.Size = UDim2.new(1, 0, 0, 30); saveAddBtn.Position = UDim2.new(0, 0, 0, 64)
+	saveAddBtn.BackgroundColor3 = Color3.fromRGB(0, 155, 110); saveAddBtn.Text = "+ Сохранить в Дом"
+	saveAddBtn.TextColor3 = Color3.new(1, 1, 1); saveAddBtn.Font = Enum.Font.GothamBold; saveAddBtn.TextSize = 12; saveAddBtn.ZIndex = 58
+	Instance.new("UICorner", saveAddBtn).CornerRadius = UDim.new(0, 7)
+
+	homeStatus = Instance.new("TextLabel", pageHome)
+	homeStatus.Size = UDim2.new(1, 0, 0, 18); homeStatus.Position = UDim2.new(0, 0, 0, 98)
+	homeStatus.BackgroundTransparency = 1
+	homeStatus.Text = hasFileIO() and "Автосохранение включено • Нажми на название для копирования" or "Нажми на название для копирования кода"
+	homeStatus.TextColor3 = Color3.fromRGB(150, 205, 255); homeStatus.Font = Enum.Font.Gotham; homeStatus.TextSize = 11
+	homeStatus.TextXAlignment = Enum.TextXAlignment.Left; homeStatus.TextTruncate = Enum.TextTruncate.AtEnd; homeStatus.ZIndex = 58
+
+	local savedScroll = Instance.new("ScrollingFrame", pageHome)
+	savedScroll.Size = UDim2.new(1, 0, 1, -122); savedScroll.Position = UDim2.new(0, 0, 0, 120)
+	savedScroll.BackgroundColor3 = Color3.fromRGB(24, 26, 38); savedScroll.BorderSizePixel = 0; savedScroll.ScrollBarThickness = 4
+	savedScroll.CanvasSize = UDim2.new(0, 0, 0, 0); savedScroll.ZIndex = 58
+	Instance.new("UICorner", savedScroll).CornerRadius = UDim.new(0, 8)
+	Instance.new("UIListLayout", savedScroll).SortOrder = Enum.SortOrder.LayoutOrder
+
+	rebuildSavedList = function()
+		for _, c in ipairs(savedScroll:GetChildren()) do
+			if c:IsA("Frame") then c:Destroy() end
+		end
+		for idx, entry in ipairs(savedScripts) do
+			local card = Instance.new("Frame", savedScroll)
+			card.Size = UDim2.new(1, -8, 0, 44); card.LayoutOrder = idx
+			card.BackgroundColor3 = Color3.fromRGB(34, 37, 56); card.BorderSizePixel = 0; card.ZIndex = 59
+			Instance.new("UICorner", card).CornerRadius = UDim.new(0, 7)
+
+			local nameCopyBtn = Instance.new("TextButton", card)
+			nameCopyBtn.Size = UDim2.new(1, -124, 1, 0); nameCopyBtn.Position = UDim2.new(0, 10, 0, 0)
+			nameCopyBtn.BackgroundTransparency = 1; nameCopyBtn.Text = entry.name
+			nameCopyBtn.TextColor3 = Color3.new(1, 1, 1); nameCopyBtn.Font = Enum.Font.GothamBold; nameCopyBtn.TextSize = 12
+			nameCopyBtn.TextXAlignment = Enum.TextXAlignment.Left; nameCopyBtn.TextTruncate = Enum.TextTruncate.AtEnd; nameCopyBtn.ZIndex = 60
+			nameCopyBtn.MouseButton1Click:Connect(function()
+				if copyToClipboardSafe(entry.code) then
+					homeStatus.Text = "Скопирован код: " .. entry.name
+					homeStatus.TextColor3 = Color3.fromRGB(110, 255, 170)
+				else
+					homeStatus.Text = "Код: " .. tostring(entry.code)
+					homeStatus.TextColor3 = Color3.fromRGB(140, 210, 255)
+				end
+			end)
+
+			local runB = Instance.new("TextButton", card)
+			runB.Size = UDim2.new(0, 68, 0, 28); runB.Position = UDim2.new(1, -112, 0.5, -14)
+			runB.BackgroundColor3 = Color3.fromRGB(0, 165, 115); runB.Text = "Запуск"
+			runB.TextColor3 = Color3.new(1, 1, 1); runB.Font = Enum.Font.GothamBold; runB.TextSize = 11; runB.ZIndex = 60
+			Instance.new("UICorner", runB).CornerRadius = UDim.new(0, 6)
+			runB.MouseButton1Click:Connect(function()
+				executeLuaCode(entry.code, function(msg, isErr)
+					homeStatus.Text = msg
+					homeStatus.TextColor3 = isErr and Color3.fromRGB(255, 110, 110) or Color3.fromRGB(110, 255, 170)
+				end)
+			end)
+
+			local delB = Instance.new("TextButton", card)
+			delB.Size = UDim2.new(0, 32, 0, 28); delB.Position = UDim2.new(1, -38, 0.5, -14)
+			delB.BackgroundColor3 = Color3.fromRGB(185, 55, 70); delB.Text = "✕"
+			delB.TextColor3 = Color3.new(1, 1, 1); delB.Font = Enum.Font.GothamBold; delB.TextSize = 12; delB.ZIndex = 60
+			Instance.new("UICorner", delB).CornerRadius = UDim.new(0, 6)
+			delB.MouseButton1Click:Connect(function()
+				table.remove(savedScripts, idx)
+				saveHomeToDisk(savedScripts)
+				rebuildSavedList()
+			end)
+		end
+		savedScroll.CanvasSize = UDim2.new(0, 0, 0, #savedScripts * 48 + 6)
+	end
+
+	saveAddBtn.MouseButton1Click:Connect(function()
+		if not addSavedScriptEntry(saveNameInp.Text, saveCodeInp.Text) then
+			homeStatus.Text = "Вставь код или ссылку скрипта"
+			homeStatus.TextColor3 = Color3.fromRGB(255, 120, 120)
+			return
+		end
+		saveNameInp.Text = ""
+		saveCodeInp.Text = ""
+		homeStatus.Text = hasFileIO() and "Сохранено на диск" or "Сохранено в Дом"
+		homeStatus.TextColor3 = Color3.fromRGB(110, 255, 170)
+	end)
+	rebuildSavedList()
+end)
+
+-- ==================== ВКЛАДКА 3: КОД (ДО 100 000 СИМВОЛОВ) ====================
+safeRun(function()
+	local MAX_CODE_CHARS = 100000
+	local isClampingText = false
+
+	local codeTitle = Instance.new("TextLabel", pageCode)
+	codeTitle.Size = UDim2.new(1, 0, 0, 24)
+	codeTitle.BackgroundTransparency = 1
+	codeTitle.Text = ">_ Ввод локодов / крупных Lua-скриптов"
+	codeTitle.TextColor3 = Color3.fromRGB(0, 200, 255)
+	codeTitle.Font = Enum.Font.GothamBold
+	codeTitle.TextSize = 14
+	codeTitle.TextXAlignment = Enum.TextXAlignment.Left
+	codeTitle.ZIndex = 58
+
+	local codeStatus = Instance.new("TextLabel", pageCode)
+	codeStatus.Size = UDim2.new(1, 0, 0, 18)
+	codeStatus.Position = UDim2.new(0, 0, 1, -68)
+	codeStatus.BackgroundTransparency = 1
+	codeStatus.Text = "Готово • Символов: 0 / " .. tostring(MAX_CODE_CHARS)
+	codeStatus.TextColor3 = Color3.fromRGB(150, 205, 255)
+	codeStatus.Font = Enum.Font.Gotham
+	codeStatus.TextSize = 11
+	codeStatus.TextXAlignment = Enum.TextXAlignment.Left
+	codeStatus.TextTruncate = Enum.TextTruncate.AtEnd
+	codeStatus.ZIndex = 58
+
+	local codeScroll = Instance.new("ScrollingFrame", pageCode)
+	codeScroll.Name = "CodeEditorScroll"
+	codeScroll.Size = UDim2.new(1, 0, 1, -130)
+	codeScroll.Position = UDim2.new(0, 0, 0, 58)
+	codeScroll.BackgroundColor3 = Color3.fromRGB(25, 27, 40)
+	codeScroll.BorderSizePixel = 0
+	codeScroll.ScrollBarThickness = 5
+	codeScroll.CanvasSize = UDim2.new(0, 0, 0, 240)
+	codeScroll.ZIndex = 58
+	Instance.new("UICorner", codeScroll).CornerRadius = UDim.new(0, 8)
+
+	local codeBox = Instance.new("TextBox", codeScroll)
+	codeBox.Name = "LargeCodeBox"
+	codeBox.Size = UDim2.new(1, -10, 0, 230)
+	codeBox.Position = UDim2.new(0, 5, 0, 5)
+	codeBox.BackgroundTransparency = 1
+	codeBox.BorderSizePixel = 0
+	codeBox.MultiLine = true
+	codeBox.ClearTextOnFocus = false
+	codeBox.TextXAlignment = Enum.TextXAlignment.Left
+	codeBox.TextYAlignment = Enum.TextYAlignment.Top
+	codeBox.PlaceholderText = "Вставь сюда крупный Lua-скрипт или loadstring (до 100 000 символов)..."
+	codeBox.PlaceholderColor3 = Color3.fromRGB(130, 140, 175)
+	codeBox.Text = ""
+	codeBox.TextColor3 = Color3.new(1, 1, 1)
+	codeBox.Font = Enum.Font.Code
+	codeBox.TextSize = 12
+	codeBox.TextWrapped = true
+	codeBox.ZIndex = 59
+
+	local function refreshCodeMetrics(wasTrimmed)
+		local txt = codeBox.Text or ""
+		local charCount = #txt
+		local _, lineCount = txt:gsub("\n", "\n")
+		lineCount = charCount > 0 and (lineCount + 1) or 0
+
+		local neededHeight = math.max(codeScroll.AbsoluteSize.Y - 10, lineCount * 16 + 24)
+		codeBox.Size = UDim2.new(1, -10, 0, neededHeight)
+		codeScroll.CanvasSize = UDim2.new(0, 0, 0, neededHeight + 10)
+
+		if wasTrimmed then
+			codeStatus.Text = string.format("Обрезано до %d символов (лимит превышен)", MAX_CODE_CHARS)
+			codeStatus.TextColor3 = Color3.fromRGB(255, 200, 110)
+		else
+			codeStatus.Text = string.format("Символов: %d / %d • Строк: %d", charCount, MAX_CODE_CHARS, lineCount)
+			codeStatus.TextColor3 = Color3.fromRGB(150, 205, 255)
+		end
+	end
+
+	codeBox:GetPropertyChangedSignal("Text"):Connect(function()
+		if isClampingText then return end
+		local txt = codeBox.Text or ""
+		local trimmed = false
+		if #txt > MAX_CODE_CHARS then
+			isClampingText = true
+			codeBox.Text = txt:sub(1, MAX_CODE_CHARS)
+			isClampingText = false
+			trimmed = true
+		end
+		refreshCodeMetrics(trimmed)
+	end)
+
+	codeScroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		refreshCodeMetrics(false)
+	end)
+
+	local quickScripts = {
+		{
+			label = "Infinity",
+			color = Color3.fromRGB(45, 90, 145),
+			code = 'loadstring(game:HttpGet("https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source"))()'
+		},
+		{
+			label = "Eulen",
+			color = Color3.fromRGB(110, 65, 185),
+			code = nil
+		},
+		{
+			label = "Nameless Admin",
+			color = Color3.fromRGB(0, 145, 125),
+			code = 'loadstring(game:HttpGet("https://raw.githubusercontent.com/FilteringEnabled/NamelessAdmin/main/Source"))()'
+		},
+	}
+
+	local quickRow = Instance.new("Frame", pageCode)
+	quickRow.Size = UDim2.new(1, 0, 0, 28)
+	quickRow.Position = UDim2.new(0, 0, 0, 26)
+	quickRow.BackgroundTransparency = 1
+	quickRow.ZIndex = 58
+
+	for i, item in ipairs(quickScripts) do
+		local qBtn = Instance.new("TextButton", quickRow)
+		local wScale = (i == 3) and 0.38 or 0.29
+		local xScale = (i == 1) and 0 or ((i == 2) and 0.305 or 0.61)
+		qBtn.Size = UDim2.new(wScale, 0, 1, 0)
+		qBtn.Position = UDim2.new(xScale, 0, 0, 0)
+		qBtn.BackgroundColor3 = item.color
+		qBtn.Text = item.label
+		qBtn.TextColor3 = Color3.new(1, 1, 1)
+		qBtn.Font = Enum.Font.GothamBold
+		qBtn.TextSize = 11
+		qBtn.TextTruncate = Enum.TextTruncate.AtEnd
+		qBtn.ZIndex = 59
+		Instance.new("UICorner", qBtn).CornerRadius = UDim.new(0, 6)
+		qBtn.MouseButton1Click:Connect(function()
+			if not item.code then
+				codeBox.Text = 'loadstring(game:HttpGet("ВСТАВЬ_ССЫЛКУ_EULEN"))()'
+				codeStatus.Text = "Eulen: вставь рабочую ссылку и нажми «Загрузить»"
+				codeStatus.TextColor3 = Color3.fromRGB(255, 200, 110)
+				return
+			end
+			codeStatus.Text = "Загружаем " .. item.label .. "..."
+			codeStatus.TextColor3 = Color3.fromRGB(140, 210, 255)
+			executeLuaCode(item.code, function(msg, isErr)
+				codeStatus.Text = item.label .. ": " .. msg
+				codeStatus.TextColor3 = isErr and Color3.fromRGB(255, 110, 110) or Color3.fromRGB(110, 255, 170)
+			end)
+		end)
+	end
+
+	local execCodeBtn = Instance.new("TextButton", pageCode)
+	execCodeBtn.Size = UDim2.new(0.48, -4, 0, 36)
+	execCodeBtn.Position = UDim2.new(0, 0, 1, -42)
+	execCodeBtn.BackgroundColor3 = Color3.fromRGB(0, 165, 115)
+	execCodeBtn.Text = "▶ Загрузить"
+	execCodeBtn.TextColor3 = Color3.new(1, 1, 1)
+	execCodeBtn.Font = Enum.Font.GothamBold
+	execCodeBtn.TextSize = 13
+	execCodeBtn.ZIndex = 58
+	Instance.new("UICorner", execCodeBtn).CornerRadius = UDim.new(0, 8)
+	execCodeBtn.MouseButton1Click:Connect(function()
+		local rawText = codeBox.Text or ""
+		if rawText:gsub("%s+", "") == "" then
+			codeStatus.Text = "Код пустой"
+			codeStatus.TextColor3 = Color3.fromRGB(255, 120, 120)
+			return
+		end
+		codeStatus.Text = "Запуск (" .. tostring(#rawText) .. " симв.)..."
+		codeStatus.TextColor3 = Color3.fromRGB(140, 210, 255)
+		task.defer(function()
+			executeLuaCode(rawText, function(msg, isErr)
+				codeStatus.Text = msg
+				codeStatus.TextColor3 = isErr and Color3.fromRGB(255, 110, 110) or Color3.fromRGB(110, 255, 170)
+			end)
+		end)
+	end)
+
+	local clearCodeBtn = Instance.new("TextButton", pageCode)
+	clearCodeBtn.Size = UDim2.new(0.48, -4, 0, 36)
+	clearCodeBtn.Position = UDim2.new(0.52, 4, 1, -42)
+	clearCodeBtn.BackgroundColor3 = Color3.fromRGB(65, 68, 92)
+	clearCodeBtn.Text = "🗑 Очистить"
+	clearCodeBtn.TextColor3 = Color3.new(1, 1, 1)
+	clearCodeBtn.Font = Enum.Font.GothamBold
+	clearCodeBtn.TextSize = 13
+	clearCodeBtn.ZIndex = 58
+	Instance.new("UICorner", clearCodeBtn).CornerRadius = UDim.new(0, 8)
+	clearCodeBtn.MouseButton1Click:Connect(function()
+		codeBox.Text = ""
+		refreshCodeMetrics(false)
+		codeStatus.Text = "Поле очищено • 0 / " .. tostring(MAX_CODE_CHARS)
+		codeStatus.TextColor3 = Color3.fromRGB(150, 205, 255)
+	end)
+end)
+
+-- ==================== ВКЛАДКА 4: ПОИСК (ПОСТРАНИЧНАЯ ПОДГРУЗКА ПОСЛЕ 12 ШТУК) ====================
+safeRun(function()
+	local SEARCH_MAX_RESULTS = 50
+	local currentPage = 1
+	local lastQuery = ""
+
+	local searchHeader = Instance.new("TextLabel", pageSearch)
+	searchHeader.Size = UDim2.new(1, -132, 0, 26); searchHeader.BackgroundTransparency = 1
+	searchHeader.Text = "🔍 Поиск (scriptblox.com)"; searchHeader.TextColor3 = Color3.fromRGB(185, 145, 255)
+	searchHeader.Font = Enum.Font.GothamBold; searchHeader.TextSize = 13; searchHeader.TextXAlignment = Enum.TextXAlignment.Left; searchHeader.TextTruncate = Enum.TextTruncate.AtEnd; searchHeader.ZIndex = 58
+
+	local prevPageBtn = Instance.new("TextButton", pageSearch)
+	prevPageBtn.Size = UDim2.new(0, 36, 0, 24); prevPageBtn.Position = UDim2.new(1, -126, 0, 1)
+	prevPageBtn.BackgroundColor3 = Color3.fromRGB(48, 52, 76); prevPageBtn.Text = "◀"
+	prevPageBtn.TextColor3 = Color3.new(1, 1, 1); prevPageBtn.Font = Enum.Font.GothamBold; prevPageBtn.TextSize = 11; prevPageBtn.ZIndex = 59
+	Instance.new("UICorner", prevPageBtn).CornerRadius = UDim.new(0, 6)
+
+	local pageLbl = Instance.new("TextLabel", pageSearch)
+	pageLbl.Size = UDim2.new(0, 50, 0, 24); pageLbl.Position = UDim2.new(1, -88, 0, 1)
+	pageLbl.BackgroundTransparency = 1; pageLbl.Text = "Стр. 1"
+	pageLbl.TextColor3 = Color3.fromRGB(140, 210, 255); pageLbl.Font = Enum.Font.GothamBold; pageLbl.TextSize = 11; pageLbl.ZIndex = 59
+
+	local nextPageBtn = Instance.new("TextButton", pageSearch)
+	nextPageBtn.Size = UDim2.new(0, 36, 0, 24); nextPageBtn.Position = UDim2.new(1, -36, 0, 1)
+	nextPageBtn.BackgroundColor3 = Color3.fromRGB(48, 52, 76); nextPageBtn.Text = "▶"
+	nextPageBtn.TextColor3 = Color3.new(1, 1, 1); nextPageBtn.Font = Enum.Font.GothamBold; nextPageBtn.TextSize = 11; nextPageBtn.ZIndex = 59
+	Instance.new("UICorner", nextPageBtn).CornerRadius = UDim.new(0, 6)
+
+	local searchInput = Instance.new("TextBox", pageSearch)
+	searchInput.Size = UDim2.new(1, -102, 0, 30); searchInput.Position = UDim2.new(0, 0, 0, 30)
+	searchInput.BackgroundColor3 = Color3.fromRGB(38, 42, 62); searchInput.PlaceholderText = "Введите название игры или скрипта..."
+	searchInput.PlaceholderColor3 = Color3.fromRGB(145, 152, 188); searchInput.Text = ""
+	searchInput.TextColor3 = Color3.new(1, 1, 1); searchInput.Font = Enum.Font.Gotham; searchInput.TextSize = 12; searchInput.ClearTextOnFocus = false; searchInput.ZIndex = 58
+	Instance.new("UICorner", searchInput).CornerRadius = UDim.new(0, 7)
+
+	local searchGoBtn = Instance.new("TextButton", pageSearch)
+	searchGoBtn.Size = UDim2.new(0, 96, 0, 30); searchGoBtn.Position = UDim2.new(1, -96, 0, 30)
+	searchGoBtn.BackgroundColor3 = Color3.fromRGB(105, 65, 235); searchGoBtn.Text = "Найти"
+	searchGoBtn.TextColor3 = Color3.new(1, 1, 1); searchGoBtn.Font = Enum.Font.GothamBold; searchGoBtn.TextSize = 12; searchGoBtn.ZIndex = 58
+	Instance.new("UICorner", searchGoBtn).CornerRadius = UDim.new(0, 7)
+
+	local searchStatus = Instance.new("TextLabel", pageSearch)
+	searchStatus.Size = UDim2.new(1, 0, 0, 20); searchStatus.Position = UDim2.new(0, 0, 0, 64)
+	searchStatus.BackgroundTransparency = 1; searchStatus.Text = "Введите запрос и нажмите «Найти» или Enter"
+	searchStatus.TextColor3 = Color3.fromRGB(140, 210, 255); searchStatus.Font = Enum.Font.Gotham; searchStatus.TextSize = 11
+	searchStatus.TextXAlignment = Enum.TextXAlignment.Left; searchStatus.ZIndex = 58
+
+	local foundScroll = Instance.new("ScrollingFrame", pageSearch)
+	foundScroll.Size = UDim2.new(1, 0, 1, -90); foundScroll.Position = UDim2.new(0, 0, 0, 88)
+	foundScroll.BackgroundColor3 = Color3.fromRGB(21, 23, 35); foundScroll.BorderSizePixel = 0; foundScroll.ScrollBarThickness = 4
+	foundScroll.CanvasSize = UDim2.new(0, 0, 0, 0); foundScroll.ZIndex = 58
+	Instance.new("UICorner", foundScroll).CornerRadius = UDim.new(0, 8)
+	Instance.new("UIListLayout", foundScroll).SortOrder = Enum.SortOrder.LayoutOrder
+
+	local function httpGetSafe(url)
+		local ok, res = pcall(function() return game:HttpGet(url) end)
+		if ok and type(res) == "string" and #res > 0 then return true, res end
+		local reqFn = (syn and syn.request) or (http and http.request) or request or http_request
+		if type(reqFn) == "function" then
+			local rOk, rData = pcall(function() return reqFn({ Url = url, Method = "GET" }) end)
+			if rOk and type(rData) == "table" and type(rData.Body) == "string" and #rData.Body > 0 then return true, rData.Body end
+		end
+		return false, "HTTP недоступен в исполнителе"
+	end
+
+	local function renderFound(items, pageNum)
+		for _, child in ipairs(foundScroll:GetChildren()) do if child:IsA("Frame") then child:Destroy() end end
+		local count = 0
+		for _, item in ipairs(items) do
+			if type(item) == "table" and type(item.script) == "string" and #item.script > 0 then
+				count = count + 1
+				local card = Instance.new("Frame", foundScroll)
+				card.Size = UDim2.new(1, -8, 0, 52); card.LayoutOrder = count
+				card.BackgroundColor3 = Color3.fromRGB(30, 33, 52); card.BorderSizePixel = 0; card.ZIndex = 59
+				Instance.new("UICorner", card).CornerRadius = UDim.new(0, 7)
+
+				local titleTxt = tostring(item.title or "Без названия")
+				local gameTxt = (type(item.game) == "table" and tostring(item.game.name or "Roblox")) or "Roblox"
+
+				local nameLbl = Instance.new("TextLabel", card)
+				nameLbl.Size = UDim2.new(1, -138, 0, 20); nameLbl.Position = UDim2.new(0, 8, 0, 4)
+				nameLbl.BackgroundTransparency = 1; nameLbl.Text = titleTxt; nameLbl.TextColor3 = Color3.new(1, 1, 1)
+				nameLbl.Font = Enum.Font.GothamBold; nameLbl.TextSize = 12; nameLbl.TextXAlignment = Enum.TextXAlignment.Left; nameLbl.TextTruncate = Enum.TextTruncate.AtEnd; nameLbl.ZIndex = 60
+
+				local subLbl = Instance.new("TextLabel", card)
+				subLbl.Size = UDim2.new(1, -138, 0, 18); subLbl.Position = UDim2.new(0, 8, 0, 26)
+				subLbl.BackgroundTransparency = 1; subLbl.Text = gameTxt; subLbl.TextColor3 = Color3.fromRGB(150, 160, 200)
+				subLbl.Font = Enum.Font.Gotham; subLbl.TextSize = 11; subLbl.TextXAlignment = Enum.TextXAlignment.Left; subLbl.TextTruncate = Enum.TextTruncate.AtEnd; subLbl.ZIndex = 60
+
+				local saveBtn = Instance.new("TextButton", card)
+				saveBtn.Size = UDim2.new(0, 52, 0, 32); saveBtn.Position = UDim2.new(1, -136, 0.5, -16)
+				saveBtn.BackgroundColor3 = Color3.fromRGB(52, 58, 86); saveBtn.Text = "Дом"; saveBtn.TextColor3 = Color3.new(1, 1, 1)
+				saveBtn.Font = Enum.Font.GothamBold; saveBtn.TextSize = 11; saveBtn.ZIndex = 60
+				Instance.new("UICorner", saveBtn).CornerRadius = UDim.new(0, 6)
+
+				local runBtn = Instance.new("TextButton", card)
+				runBtn.Size = UDim2.new(0, 76, 0, 32); runBtn.Position = UDim2.new(1, -80, 0.5, -16)
+				runBtn.BackgroundColor3 = Color3.fromRGB(0, 165, 115); runBtn.Text = "Запуск"; runBtn.TextColor3 = Color3.new(1, 1, 1)
+				runBtn.Font = Enum.Font.GothamBold; runBtn.TextSize = 12; runBtn.ZIndex = 60
+				Instance.new("UICorner", runBtn).CornerRadius = UDim.new(0, 6)
+
+				saveBtn.MouseButton1Click:Connect(function()
+					if addSavedScriptEntry(titleTxt, item.script) then
+						saveBtn.Text = "✓"
+						saveBtn.BackgroundColor3 = Color3.fromRGB(0, 155, 110)
+						searchStatus.Text = "Сохранено в Дом: " .. titleTxt:sub(1, 30)
+						searchStatus.TextColor3 = Color3.fromRGB(110, 255, 170)
+						if homeStatus then
+							homeStatus.Text = "Добавлено из Поиска: " .. titleTxt
+							homeStatus.TextColor3 = Color3.fromRGB(110, 255, 170)
+						end
+					end
+				end)
+
+				runBtn.MouseButton1Click:Connect(function()
+					executeLuaCode(item.script, function(msg, isErr)
+						searchStatus.Text = isErr and msg or ("Запущено: " .. titleTxt:sub(1, 32))
+						if not isErr then runBtn.Text = "✓ ОК"; runBtn.BackgroundColor3 = Color3.fromRGB(35, 125, 200) end
+					end)
+				end)
+			end
+		end
+		foundScroll.CanvasSize = UDim2.new(0, 0, 0, count * 56 + 6)
+		foundScroll.CanvasPosition = Vector2.zero
+		pageLbl.Text = "Стр. " .. tostring(pageNum)
+		searchStatus.Text = (count == 0)
+			and ("На стр. " .. tostring(pageNum) .. " скрипты закончились")
+			or ("Стр. " .. tostring(pageNum) .. " • Найдено: " .. tostring(count))
+	end
+
+	local function doSearch(queryText, pageNum)
+		local trimmed = tostring(queryText or ""):gsub("^%s+", ""):gsub("%s+$", "")
+		if trimmed == "" then searchStatus.Text = "Введите название игры или скрипта"; return end
+		local targetPage = math.max(1, tonumber(pageNum) or 1)
+		lastQuery = trimmed
+		currentPage = targetPage
+
+		searchStatus.Text = "Ищем на scriptblox.com (стр. " .. tostring(targetPage) .. ")..."
+		local url = "https://scriptblox.com/api/script/search?q=" .. HttpService:UrlEncode(trimmed) .. "&max=" .. tostring(SEARCH_MAX_RESULTS) .. "&page=" .. tostring(targetPage)
+		local ok, body = httpGetSafe(url)
+		if not ok then searchStatus.Text = tostring(body):sub(1, 48); return end
+		local dOk, decoded = pcall(function() return HttpService:JSONDecode(body) end)
+		if not dOk or type(decoded) ~= "table" or type(decoded.result) ~= "table" or type(decoded.result.scripts) ~= "table" then
+			searchStatus.Text = "Не удалось разобрать ответ ScriptBlox"; return
+		end
+		renderFound(decoded.result.scripts, targetPage)
+	end
+
+	searchGoBtn.MouseButton1Click:Connect(function() doSearch(searchInput.Text, 1) end)
+	searchInput.FocusLost:Connect(function(enterPressed)
+		if enterPressed then
+			doSearch(searchInput.Text, 1)
+		end
+	end)
+	prevPageBtn.MouseButton1Click:Connect(function()
+		if currentPage > 1 then
+			doSearch(lastQuery ~= "" and lastQuery or searchInput.Text, currentPage - 1)
+		end
+	end)
+	nextPageBtn.MouseButton1Click:Connect(function()
+		doSearch(lastQuery ~= "" and lastQuery or searchInput.Text, currentPage + 1)
+	end)
+end)
+
+-- ==================== ВКЛАДКА 5: СЕРВЕРЫ / НАСТРОЙКИ ====================
+safeRun(function()
+	local setScroll = Instance.new("ScrollingFrame", pageSettings)
+	setScroll.Size = UDim2.new(1, 0, 1, 0); setScroll.BackgroundTransparency = 1; setScroll.BorderSizePixel = 0; setScroll.ScrollBarThickness = 5
+	setScroll.CanvasSize = UDim2.new(0, 0, 0, 420); setScroll.ZIndex = 57
+	local setLayout = Instance.new("UIListLayout", setScroll)
+	setLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	setLayout.Padding = UDim.new(0, 8)
+
+	local function syncSettingsCanvas()
+		local totalH = 12
+		for _, child in ipairs(setScroll:GetChildren()) do
+			if child:IsA("GuiObject") and child.Visible then
+				totalH = totalH + child.Size.Y.Offset + 8
+			end
+		end
+		setScroll.CanvasSize = UDim2.new(0, 0, 0, math.max(totalH, setScroll.AbsoluteSize.Y))
+	end
+
+	local srvStatus = Instance.new("TextLabel", setScroll)
+	srvStatus.Size = UDim2.new(1, -6, 0, 20); srvStatus.LayoutOrder = 1; srvStatus.BackgroundTransparency = 1
+	srvStatus.Text = "Сервер готов • PlaceId: " .. tostring(game.PlaceId); srvStatus.TextColor3 = Color3.fromRGB(140, 210, 255)
+	srvStatus.Font = Enum.Font.Gotham; srvStatus.TextSize = 11; srvStatus.TextXAlignment = Enum.TextXAlignment.Left; srvStatus.TextTruncate = Enum.TextTruncate.AtEnd; srvStatus.ZIndex = 58
+
+	local curSrvCard = Instance.new("Frame", setScroll)
+	curSrvCard.Size = UDim2.new(1, -6, 0, 68); curSrvCard.LayoutOrder = 2; curSrvCard.BackgroundColor3 = Color3.fromRGB(30, 33, 50); curSrvCard.BorderSizePixel = 0; curSrvCard.ZIndex = 58
+	Instance.new("UICorner", curSrvCard).CornerRadius = UDim.new(0, 8)
+
+	local curJobText = (tostring(game.JobId) ~= "" and tostring(game.JobId)) or "Локальный / Студия"
+	local curSrvLbl = Instance.new("TextLabel", curSrvCard)
+	curSrvLbl.Size = UDim2.new(1, -12, 0, 22); curSrvLbl.Position = UDim2.new(0, 6, 0, 4); curSrvLbl.BackgroundTransparency = 1
+	curSrvLbl.Text = "🌐 Код текущего сервера: " .. curJobText; curSrvLbl.TextColor3 = Color3.new(1, 1, 1)
+	curSrvLbl.Font = Enum.Font.GothamBold; curSrvLbl.TextSize = 11; curSrvLbl.TextXAlignment = Enum.TextXAlignment.Left; curSrvLbl.TextTruncate = Enum.TextTruncate.AtEnd; curSrvLbl.ZIndex = 59
+
+	local copyJobBtn = Instance.new("TextButton", curSrvCard)
+	copyJobBtn.Size = UDim2.new(0.48, -4, 0, 28); copyJobBtn.Position = UDim2.new(0, 6, 0, 32)
+	copyJobBtn.BackgroundColor3 = Color3.fromRGB(45, 50, 72); copyJobBtn.Text = "📋 Копировать код"; copyJobBtn.TextColor3 = Color3.new(1, 1, 1)
+	copyJobBtn.Font = Enum.Font.GothamBold; copyJobBtn.TextSize = 11; copyJobBtn.ZIndex = 59
+	Instance.new("UICorner", copyJobBtn).CornerRadius = UDim.new(0, 6)
+
+	local rejoinBtn = Instance.new("TextButton", curSrvCard)
+	rejoinBtn.Size = UDim2.new(0.48, -4, 0, 28); rejoinBtn.Position = UDim2.new(0.52, -2, 0, 32)
+	rejoinBtn.BackgroundColor3 = Color3.fromRGB(52, 55, 74); rejoinBtn.Text = "🔄 Перезайти"; rejoinBtn.TextColor3 = Color3.new(1, 1, 1)
+	rejoinBtn.Font = Enum.Font.GothamBold; rejoinBtn.TextSize = 11; rejoinBtn.ZIndex = 59
+	Instance.new("UICorner", rejoinBtn).CornerRadius = UDim.new(0, 6)
+
+	copyJobBtn.MouseButton1Click:Connect(function()
+		local jid = tostring(game.JobId or "")
+		if jid == "" then srvStatus.Text = "У этого сервера нет JobId"; srvStatus.TextColor3 = Color3.fromRGB(255, 120, 120); return end
+		if copyToClipboardSafe(jid) then srvStatus.Text = "Код сервера скопирован в буфер"; srvStatus.TextColor3 = Color3.fromRGB(110, 255, 170)
+		else srvStatus.Text = "Код: " .. jid; srvStatus.TextColor3 = Color3.fromRGB(140, 210, 255) end
+	end)
+
+	rejoinBtn.MouseButton1Click:Connect(function()
+		srvStatus.Text = "Перезаходим на сервер..."; srvStatus.TextColor3 = Color3.fromRGB(140, 210, 255)
+		pcall(function()
+			if tostring(game.JobId) ~= "" then TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
+			else TeleportService:Teleport(game.PlaceId, player) end
+		end)
+	end)
+
+	local hopCard = Instance.new("Frame", setScroll)
+	hopCard.Size = UDim2.new(1, -6, 0, 98); hopCard.LayoutOrder = 3; hopCard.BackgroundColor3 = Color3.fromRGB(30, 33, 50); hopCard.BorderSizePixel = 0; hopCard.ZIndex = 58
+	Instance.new("UICorner", hopCard).CornerRadius = UDim.new(0, 8)
+
+	local selectedRegion = "Авто"
+	local regions = { "Авто", "EU", "US", "ASIA" }
+	local regIndex = 1
+
+	local regCycleBtn = Instance.new("TextButton", hopCard)
+	regCycleBtn.Size = UDim2.new(0.42, -4, 0, 28); regCycleBtn.Position = UDim2.new(0, 6, 0, 8)
+	regCycleBtn.BackgroundColor3 = Color3.fromRGB(48, 52, 76); regCycleBtn.Text = "🌍 Реджон: Авто"; regCycleBtn.TextColor3 = Color3.fromRGB(0, 200, 255)
+	regCycleBtn.Font = Enum.Font.GothamBold; regCycleBtn.TextSize = 11; regCycleBtn.ZIndex = 59
+	Instance.new("UICorner", regCycleBtn).CornerRadius = UDim.new(0, 6)
+	regCycleBtn.MouseButton1Click:Connect(function()
+		regIndex = (regIndex % #regions) + 1; selectedRegion = regions[regIndex]
+		regCycleBtn.Text = "🌍 Реджон: " .. selectedRegion
+		srvStatus.Text = "Выбран редджон: " .. selectedRegion; srvStatus.TextColor3 = Color3.fromRGB(140, 210, 255)
+	end)
+
+	local serverHopBtn = Instance.new("TextButton", hopCard)
+	serverHopBtn.Size = UDim2.new(0.56, -4, 0, 28); serverHopBtn.Position = UDim2.new(0.43, 0, 0, 8)
+	serverHopBtn.BackgroundColor3 = Color3.fromRGB(0, 155, 110); serverHopBtn.Text = "⚡ Server Hop"; serverHopBtn.TextColor3 = Color3.new(1, 1, 1)
+	serverHopBtn.Font = Enum.Font.GothamBold; serverHopBtn.TextSize = 12; serverHopBtn.ZIndex = 59
+	Instance.new("UICorner", serverHopBtn).CornerRadius = UDim.new(0, 6)
+
+	local hopHintLbl = Instance.new("TextLabel", hopCard)
+	hopHintLbl.Size = UDim2.new(1, -12, 0, 48); hopHintLbl.Position = UDim2.new(0, 6, 0, 42); hopHintLbl.BackgroundTransparency = 1
+	hopHintLbl.Text = "Подбирает свободный сервер текущей игры (с учётом выбранного редджона при наличии списка серверов)."
+	hopHintLbl.TextColor3 = Color3.fromRGB(155, 165, 205); hopHintLbl.Font = Enum.Font.Gotham; hopHintLbl.TextSize = 11; hopHintLbl.TextWrapped = true; hopHintLbl.TextXAlignment = Enum.TextXAlignment.Left; hopHintLbl.ZIndex = 59
+
+	local function pickServerFromList(servers)
+		local candidates = {}
+		for _, s in ipairs(servers) do
+			if type(s) == "table" and type(s.id) == "string" and s.id ~= "" and s.id ~= game.JobId then
+				local playing = tonumber(s.playing) or 0
+				local maxPlayers = tonumber(s.maxPlayers) or 0
+				if maxPlayers == 0 or playing < maxPlayers then table.insert(candidates, s) end
+			end
+		end
+		if #candidates == 0 then return nil end
+		if selectedRegion ~= "Авто" then
+			local regionMatches = {}
+			local target = string.lower(selectedRegion)
+			for _, s in ipairs(candidates) do
+				local regStr = tostring(s.region or s.location or s.country or ""):lower()
+				if regStr:find(target, 1, true) then table.insert(regionMatches, s) end
+			end
+			if #regionMatches > 0 then return regionMatches[math.random(1, #regionMatches)].id end
+		end
+		return candidates[math.random(1, #candidates)].id
+	end
+
+	serverHopBtn.MouseButton1Click:Connect(function()
+		srvStatus.Text = "Ищем сервер (" .. selectedRegion .. ")..."; srvStatus.TextColor3 = Color3.fromRGB(140, 210, 255)
+		local url = "https://games.roblox.com/v1/games/" .. tostring(game.PlaceId) .. "/servers/Public?sortOrder=Asc&limit=100"
+		local ok, body = pcall(function() return game:HttpGet(url) end)
+		if ok and type(body) == "string" and #body > 0 then
+			local dOk, decoded = pcall(function() return HttpService:JSONDecode(body) end)
+			if dOk and type(decoded) == "table" and type(decoded.data) == "table" then
+				local targetJobId = pickServerFromList(decoded.data)
+				if targetJobId then
+					srvStatus.Text = "Телепорт на сервер: " .. targetJobId:sub(1, 14) .. "..."; srvStatus.TextColor3 = Color3.fromRGB(110, 255, 170)
+					pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, targetJobId, player) end)
+					return
+				end
+			end
+		end
+		srvStatus.Text = "Список серверов недоступен, пробуем обычный телепорт..."
+		pcall(function() TeleportService:Teleport(game.PlaceId, player) end)
+	end)
+
+	local codeJoinCard = Instance.new("Frame", setScroll)
+	codeJoinCard.Size = UDim2.new(1, -6, 0, 104); codeJoinCard.LayoutOrder = 4; codeJoinCard.BackgroundColor3 = Color3.fromRGB(28, 32, 48); codeJoinCard.BorderSizePixel = 0; codeJoinCard.ZIndex = 58
+	Instance.new("UICorner", codeJoinCard).CornerRadius = UDim.new(0, 8)
+	local joinStroke = Instance.new("UIStroke", codeJoinCard); joinStroke.Color = Color3.fromRGB(0, 200, 255); joinStroke.Thickness = 1
+
+	local codeJoinTitle = Instance.new("TextLabel", codeJoinCard)
+	codeJoinTitle.Size = UDim2.new(1, -12, 0, 22); codeJoinTitle.Position = UDim2.new(0, 6, 0, 4); codeJoinTitle.BackgroundTransparency = 1
+	codeJoinTitle.Text = "🔑 Вход по коду сервера (только текущая игра)"; codeJoinTitle.TextColor3 = Color3.fromRGB(0, 200, 255)
+	codeJoinTitle.Font = Enum.Font.GothamBold; codeJoinTitle.TextSize = 12; codeJoinTitle.TextXAlignment = Enum.TextXAlignment.Left; codeJoinTitle.ZIndex = 59
+
+	local serverCodeInp = Instance.new("TextBox", codeJoinCard)
+	serverCodeInp.Size = UDim2.new(1, -12, 0, 30); serverCodeInp.Position = UDim2.new(0, 6, 0, 28)
+	serverCodeInp.BackgroundColor3 = Color3.fromRGB(42, 46, 68); serverCodeInp.BorderSizePixel = 0
+	serverCodeInp.PlaceholderText = "Введи код сервера (JobId)..."; serverCodeInp.PlaceholderColor3 = Color3.fromRGB(145, 155, 195)
+	serverCodeInp.Text = ""; serverCodeInp.TextColor3 = Color3.new(1, 1, 1); serverCodeInp.Font = Enum.Font.Code; serverCodeInp.TextSize = 12; serverCodeInp.ClearTextOnFocus = false; serverCodeInp.ZIndex = 59
+	Instance.new("UICorner", serverCodeInp).CornerRadius = UDim.new(0, 6)
+
+	local joinByCodeBtn = Instance.new("TextButton", codeJoinCard)
+	joinByCodeBtn.Size = UDim2.new(1, -12, 0, 32); joinByCodeBtn.Position = UDim2.new(0, 6, 0, 64)
+	joinByCodeBtn.BackgroundColor3 = Color3.fromRGB(0, 145, 215); joinByCodeBtn.Text = "🚀 Войти по коду сервера"; joinByCodeBtn.TextColor3 = Color3.new(1, 1, 1)
+	joinByCodeBtn.Font = Enum.Font.GothamBold; joinByCodeBtn.TextSize = 12; joinByCodeBtn.ZIndex = 59
+	Instance.new("UICorner", joinByCodeBtn).CornerRadius = UDim.new(0, 7)
+
+	joinByCodeBtn.MouseButton1Click:Connect(function()
+		local rawCode = tostring(serverCodeInp.Text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+		if rawCode == "" then srvStatus.Text = "Сначала введи код сервера"; srvStatus.TextColor3 = Color3.fromRGB(255, 120, 120); return end
+		srvStatus.Text = "Телепортируем на сервер в текущей игре..."; srvStatus.TextColor3 = Color3.fromRGB(140, 210, 255)
+		local ok, err = pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, rawCode, player) end)
+		if not ok then srvStatus.Text = "Ошибка входа: " .. tostring(err):sub(1, 38); srvStatus.TextColor3 = Color3.fromRGB(255, 110, 110) end
+	end)
+
+	local copyFullLuaBtn = Instance.new("TextButton", setScroll)
+	copyFullLuaBtn.Name = "CopyFullLuaBtn"
+	copyFullLuaBtn.Size = UDim2.new(1, -6, 0, 38); copyFullLuaBtn.LayoutOrder = 5
+	copyFullLuaBtn.BackgroundColor3 = Color3.fromRGB(105, 65, 235); copyFullLuaBtn.BorderSizePixel = 0
+	copyFullLuaBtn.Text = "📋 Копировать Lua-код"; copyFullLuaBtn.TextColor3 = Color3.new(1, 1, 1)
+	copyFullLuaBtn.Font = Enum.Font.GothamBold; copyFullLuaBtn.TextSize = 13; copyFullLuaBtn.ZIndex = 59
+	Instance.new("UICorner", copyFullLuaBtn).CornerRadius = UDim.new(0, 8)
+
+	copyFullLuaBtn.MouseButton1Click:Connect(function()
+		local payload = _G.__VrablovFullLuaCode or ""
+		if payload == "" then
+			srvStatus.Text = "Исходный Lua-код недоступен"
+			srvStatus.TextColor3 = Color3.fromRGB(255, 120, 120)
+			return
+		end
+		if copyToClipboardSafe(payload) then
+			srvStatus.Text = "Весь Lua-код скрипта скопирован в буфер!"
+			srvStatus.TextColor3 = Color3.fromRGB(110, 255, 170)
+			copyFullLuaBtn.Text = "✓ Lua-код скопирован"
+		else
+			srvStatus.Text = "Буфер обмена недоступен в исполнителе"
+			srvStatus.TextColor3 = Color3.fromRGB(255, 120, 120)
+		end
+	end)
+
+	local autoExecState = isAutoExecEnabled()
+	local autoExecBtn = Instance.new("TextButton", setScroll)
+	autoExecBtn.Name = "AutoExecToggleBtn"
+	autoExecBtn.Size = UDim2.new(1, -6, 0, 36); autoExecBtn.LayoutOrder = 6
+	autoExecBtn.BorderSizePixel = 0
+	autoExecBtn.TextColor3 = Color3.new(1, 1, 1)
+	autoExecBtn.Font = Enum.Font.GothamBold; autoExecBtn.TextSize = 12; autoExecBtn.ZIndex = 59
+	Instance.new("UICorner", autoExecBtn).CornerRadius = UDim.new(0, 8)
+
+	local function refreshAutoExecBtn()
+		autoExecBtn.Text = autoExecState and "🚀 Автозагрузка во всех играх: Вкл" or "🚀 Автозагрузка во всех играх: Выкл"
+		autoExecBtn.BackgroundColor3 = autoExecState and Color3.fromRGB(0, 155, 110) or Color3.fromRGB(65, 68, 92)
+	end
+	refreshAutoExecBtn()
+	syncAutoExec(autoExecState)
+
+	autoExecBtn.MouseButton1Click:Connect(function()
+		autoExecState = not autoExecState
+		refreshAutoExecBtn()
+		syncAutoExec(autoExecState)
+		srvStatus.Text = autoExecState and "Автозагрузка включена (autoexec + телепорты)" or "Автозагрузка отключена"
+		srvStatus.TextColor3 = autoExecState and Color3.fromRGB(110, 255, 170) or Color3.fromRGB(255, 200, 110)
+	end)
+
+	syncSettingsCanvas()
+end)
+
+selectTab("Script")
+OpenBtn.MouseButton1Click:Connect(function()
+	if wasOpenDragged() then return end
+	Frame.Visible = not Frame.Visible
+end)
