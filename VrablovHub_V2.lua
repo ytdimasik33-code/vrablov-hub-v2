@@ -1,10 +1,12 @@
--- Vrablov Hub V2 | Постраничная подгрузка ScriptBlox (долистывание после 12 скриптов) + редактор до 100 000 символов
+-- Vrablov Hub V2 | Объединённая версия (V2 + функции планшет-версии без Anti-Kill, фикс Noclip и гравитация)
 local FULL_HUB_LUA_CODE = [==[
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local HttpService = game:GetService("HttpService")
 local TeleportService = game:GetService("TeleportService")
+local Lighting = game:GetService("Lighting")
+local TextChatService = game:GetService("TextChatService")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -254,8 +256,73 @@ Title.Parent = Frame
 Instance.new("UICorner", Title).CornerRadius = UDim.new(0, 12)
 makeMovable(Frame, Title)
 
+-- Общие состояния функций
 local holdGrav, gravVal = false, nil
-local gHold, gInp
+local gHold, gInp, gJumpInp, gJumpInfo
+local jumpPowerValue = 50
+local savedJumpPower = 50
+
+local noclipOn = false
+local flyOn = false
+local infJumpOn = false
+local antiJumpOn = false
+local fakeHeadlessOn = false
+local wallHopOn = false
+local espOn = false
+local fullbrightOn = false
+local speedValue = 16
+local flySpeedValue = 50
+local teleportStuds = 2
+
+local function calculateJumpPower(gravity)
+	if not gravity or gravity <= 0 then return 0 end
+	local jp = (196.2 / gravity) * 50
+	if jp < 0 then jp = 0
+	elseif jp > 1000 then jp = 1000 end
+	return math.floor(jp * 10) / 10
+end
+
+local function updateJumpInfo(gravity)
+	if not gJumpInfo then return end
+	local numGravity = tonumber(gravity)
+	if numGravity and numGravity > 0 then
+		gJumpInfo.Text = tostring(calculateJumpPower(numGravity))
+		gJumpInfo.TextColor3 = Color3.fromRGB(0, 255, 0)
+	elseif numGravity == 0 then
+		gJumpInfo.Text = "0"
+		gJumpInfo.TextColor3 = Color3.fromRGB(255, 255, 0)
+	else
+		gJumpInfo.Text = "Ошибка"
+		gJumpInfo.TextColor3 = Color3.fromRGB(255, 80, 80)
+	end
+end
+
+local function setGravity(value, autoJump)
+	local numValue = tonumber(value)
+	if numValue and numValue >= 0 then
+		workspace.Gravity = numValue
+		updateJumpInfo(numValue)
+		if autoJump then
+			local autoJumpPower = calculateJumpPower(numValue)
+			savedJumpPower = autoJumpPower
+			jumpPowerValue = autoJumpPower
+			if gJumpInp then gJumpInp.Text = tostring(autoJumpPower) end
+			if not antiJumpOn and player.Character then
+				local hum = player.Character:FindFirstChildOfClass("Humanoid")
+				if hum then
+					hum.UseJumpPower = true
+					hum.JumpPower = autoJumpPower
+				end
+			end
+		end
+		if holdGrav then
+			gravVal = numValue
+		end
+		return true
+	end
+	return false
+end
+
 local function setHoldGrav(state)
 	holdGrav = state
 	gravVal = holdGrav and (tonumber(gInp and gInp.Text) or workspace.Gravity) or nil
@@ -265,12 +332,73 @@ local function setHoldGrav(state)
 	end
 end
 
+-- Исправленный Noclip: не включаем коллизию аксессуарам/волосам при выключении
+local noclipSavedCollide = {}
+local noclipCoreParts = {
+	Head = true,
+	Torso = true,
+	UpperTorso = true,
+	LowerTorso = true,
+	HumanoidRootPart = true,
+}
+
+local function applyNoclip()
+	local char = player.Character
+	if not char then return end
+	for _, part in ipairs(char:GetDescendants()) do
+		if part:IsA("BasePart") then
+			if noclipSavedCollide[part] == nil then
+				noclipSavedCollide[part] = part.CanCollide
+			end
+			part.CanCollide = false
+		end
+	end
+end
+
+local function removeNoclip()
+	local char = player.Character
+	if char then
+		for _, part in ipairs(char:GetDescendants()) do
+			if part:IsA("BasePart") then
+				-- Аксессуары и волосы не трогаем, возвращаем коллизию только частям тела
+				if not part:FindFirstAncestorOfClass("Accessory") and noclipCoreParts[part.Name] then
+					if noclipSavedCollide[part] ~= nil then
+						part.CanCollide = noclipSavedCollide[part]
+					else
+						part.CanCollide = (part.Name ~= "HumanoidRootPart")
+					end
+				end
+			end
+		end
+	end
+	table.clear(noclipSavedCollide)
+end
+
 local aimOn, mode, selPlr, randPlr, randTimer = false, "Closest", nil, nil, 0
+local stopFlyFn, stopWallHopFn, clearESPFn, toggleFullbrightFn, cleanupEmoteGuiFn = nil, nil, nil, nil, nil
 
 local function cleanupHub()
 	aimOn = false
 	holdGrav = false
 	gravVal = nil
+	noclipOn = false
+	flyOn = false
+	infJumpOn = false
+	antiJumpOn = false
+	fakeHeadlessOn = false
+	wallHopOn = false
+	espOn = false
+
+	pcall(removeNoclip)
+	if type(stopFlyFn) == "function" then pcall(stopFlyFn) end
+	if type(stopWallHopFn) == "function" then pcall(stopWallHopFn) end
+	if type(clearESPFn) == "function" then pcall(clearESPFn) end
+	if fullbrightOn and type(toggleFullbrightFn) == "function" then
+		fullbrightOn = false
+		pcall(toggleFullbrightFn, false)
+	end
+	if type(cleanupEmoteGuiFn) == "function" then pcall(cleanupEmoteGuiFn) end
+
 	if _G.VrablovAimConn then
 		pcall(function() _G.VrablovAimConn:Disconnect() end)
 		_G.VrablovAimConn = nil
@@ -432,57 +560,304 @@ local function addSavedScriptEntry(scriptName, scriptCode)
 	return true
 end
 
--- ==================== ВКЛАДКА 1: СКРИПТ ====================
+-- ==================== ВКЛАДКА 1: СКРИПТ (⚡) ====================
 safeRun(function()
 	local Scroll = Instance.new("ScrollingFrame")
 	Scroll.Size = UDim2.new(1, 0, 1, 0)
 	Scroll.BackgroundTransparency = 1
 	Scroll.BorderSizePixel = 0
 	Scroll.ScrollBarThickness = 5
-	Scroll.CanvasSize = UDim2.new(0, 0, 0, 620)
+	Scroll.CanvasSize = UDim2.new(0, 0, 0, 1750)
 	Scroll.ZIndex = 57
 	Scroll.Parent = pageScript
+
 	local List = Instance.new("UIListLayout", Scroll)
 	List.SortOrder = Enum.SortOrder.LayoutOrder
 	List.Padding = UDim.new(0, 8)
 
+	local function syncScriptCanvas()
+		local totalH = 16
+		for _, child in ipairs(Scroll:GetChildren()) do
+			if child:IsA("GuiObject") and child.Visible then
+				totalH = totalH + child.Size.Y.Offset + 8
+			end
+		end
+		Scroll.CanvasSize = UDim2.new(0, 0, 0, math.max(totalH, Scroll.AbsoluteSize.Y))
+	end
+
+	local function makeToggleRow(labelText, order, initialState, onChange)
+		local btn = Instance.new("TextButton", Scroll)
+		btn.Size = UDim2.new(1, -6, 0, 36)
+		btn.LayoutOrder = order
+		btn.Font = Enum.Font.GothamBold
+		btn.TextSize = 13
+		btn.ZIndex = 58
+		Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+
+		local state = initialState == true
+		local function paintToggle()
+			if state then
+				btn.Text = labelText .. " [ ON ]"
+				btn.TextColor3 = Color3.fromRGB(0, 255, 130)
+				btn.BackgroundColor3 = Color3.fromRGB(30, 50, 45)
+			else
+				btn.Text = labelText .. " [ OFF ]"
+				btn.TextColor3 = Color3.fromRGB(220, 220, 220)
+				btn.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
+			end
+		end
+		paintToggle()
+
+		btn.MouseButton1Click:Connect(function()
+			state = not state
+			paintToggle()
+			if onChange then onChange(state) end
+		end)
+
+		return btn, function(newState)
+			state = (newState == true)
+			paintToggle()
+		end
+	end
+
+	local function makeNumberBoxRow(labelText, defaultVal, order, onApply)
+		local holder = Instance.new("Frame", Scroll)
+		holder.Size = UDim2.new(1, -6, 0, 58)
+		holder.LayoutOrder = order
+		holder.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
+		holder.ZIndex = 58
+		Instance.new("UICorner", holder).CornerRadius = UDim.new(0, 8)
+
+		local lbl = Instance.new("TextLabel", holder)
+		lbl.Size = UDim2.new(1, -12, 0, 20)
+		lbl.Position = UDim2.new(0, 8, 0, 3)
+		lbl.BackgroundTransparency = 1
+		lbl.Text = labelText
+		lbl.TextColor3 = Color3.fromRGB(220, 220, 220)
+		lbl.TextSize = 12
+		lbl.Font = Enum.Font.GothamBold
+		lbl.TextXAlignment = Enum.TextXAlignment.Left
+		lbl.ZIndex = 59
+
+		local box = Instance.new("TextBox", holder)
+		box.Size = UDim2.new(1, -16, 0, 26)
+		box.Position = UDim2.new(0, 8, 0, 26)
+		box.BackgroundColor3 = Color3.fromRGB(55, 55, 75)
+		box.Text = tostring(defaultVal)
+		box.PlaceholderText = "Число или 'inf'"
+		box.TextColor3 = Color3.fromRGB(0, 200, 255)
+		box.TextSize = 13
+		box.Font = Enum.Font.GothamBold
+		box.ClearTextOnFocus = false
+		box.ZIndex = 59
+		Instance.new("UICorner", box).CornerRadius = UDim.new(0, 6)
+
+		local function commitBox()
+			local txt = tostring(box.Text or ""):lower():gsub("%s", "")
+			local num
+			if txt == "inf" or txt == "huge" or txt == "math.huge" or txt == "бесконечность" then
+				num = math.huge
+				box.Text = "inf"
+			elseif txt == "-inf" or txt == "-huge" or txt == "-бесконечность" then
+				num = -math.huge
+				box.Text = "-inf"
+			else
+				num = tonumber(box.Text)
+				if num then
+					box.Text = tostring(num)
+				else
+					box.Text = tostring(defaultVal)
+					return
+				end
+			end
+			if onApply then onApply(num) end
+		end
+
+		box.FocusLost:Connect(commitBox)
+		return holder, box
+	end
+
+	-- === 🌀 ГРАВИТАЦИЯ (из планшет-версии) ===
 	local gBox = Instance.new("Frame", Scroll)
-	gBox.Size = UDim2.new(1, -6, 0, 76)
+	gBox.Size = UDim2.new(1, -6, 0, 206)
 	gBox.LayoutOrder = 1
 	gBox.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
 	gBox.ZIndex = 58
 	Instance.new("UICorner", gBox).CornerRadius = UDim.new(0, 8)
 
+	local gTitle = Instance.new("TextLabel", gBox)
+	gTitle.Size = UDim2.new(1, -12, 0, 18)
+	gTitle.Position = UDim2.new(0, 8, 0, 3)
+	gTitle.BackgroundTransparency = 1
+	gTitle.Text = "🌀 Гравитация"
+	gTitle.TextColor3 = Color3.fromRGB(255, 200, 0)
+	gTitle.TextSize = 12
+	gTitle.Font = Enum.Font.GothamBold
+	gTitle.TextXAlignment = Enum.TextXAlignment.Left
+	gTitle.ZIndex = 59
+
+	local gravLbl = Instance.new("TextLabel", gBox)
+	gravLbl.Size = UDim2.new(0, 88, 0, 24)
+	gravLbl.Position = UDim2.new(0, 8, 0, 23)
+	gravLbl.BackgroundTransparency = 1
+	gravLbl.Text = "Гравитация:"
+	gravLbl.TextColor3 = Color3.fromRGB(220, 220, 220)
+	gravLbl.TextSize = 11
+	gravLbl.Font = Enum.Font.Gotham
+	gravLbl.TextXAlignment = Enum.TextXAlignment.Left
+	gravLbl.ZIndex = 59
+
 	gInp = Instance.new("TextBox", gBox)
-	gInp.Size = UDim2.new(0.68, -8, 0, 26)
-	gInp.Position = UDim2.new(0, 6, 0, 6)
+	gInp.Size = UDim2.new(1, -104, 0, 24)
+	gInp.Position = UDim2.new(0, 96, 0, 23)
 	gInp.BackgroundColor3 = Color3.fromRGB(55, 55, 75)
 	gInp.Text = tostring(workspace.Gravity)
 	gInp.TextColor3 = Color3.new(1, 1, 1)
 	gInp.Font = Enum.Font.Gotham
-	gInp.TextSize = 13
+	gInp.TextSize = 12
 	gInp.ClearTextOnFocus = false
 	gInp.ZIndex = 59
 	Instance.new("UICorner", gInp).CornerRadius = UDim.new(0, 6)
 
-	local gSet = Instance.new("TextButton", gBox)
-	gSet.Size = UDim2.new(0.30, 0, 0, 26)
-	gSet.Position = UDim2.new(0.69, 2, 0, 6)
-	gSet.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
-	gSet.Text = "Гравитация"
-	gSet.TextColor3 = Color3.new(1, 1, 1)
-	gSet.Font = Enum.Font.GothamBold
-	gSet.TextSize = 12
-	gSet.ZIndex = 59
-	Instance.new("UICorner", gSet).CornerRadius = UDim.new(0, 6)
-	gSet.MouseButton1Click:Connect(function()
-		local n = tonumber(gInp.Text)
-		if n and n >= 0 then workspace.Gravity = n end
+	local jumpInfoLbl = Instance.new("TextLabel", gBox)
+	jumpInfoLbl.Size = UDim2.new(0, 88, 0, 22)
+	jumpInfoLbl.Position = UDim2.new(0, 8, 0, 51)
+	jumpInfoLbl.BackgroundTransparency = 1
+	jumpInfoLbl.Text = "Авто-прыжок:"
+	jumpInfoLbl.TextColor3 = Color3.fromRGB(255, 255, 0)
+	jumpInfoLbl.TextSize = 11
+	jumpInfoLbl.Font = Enum.Font.Gotham
+	jumpInfoLbl.TextXAlignment = Enum.TextXAlignment.Left
+	jumpInfoLbl.ZIndex = 59
+
+	gJumpInfo = Instance.new("TextLabel", gBox)
+	gJumpInfo.Size = UDim2.new(1, -104, 0, 22)
+	gJumpInfo.Position = UDim2.new(0, 96, 0, 51)
+	gJumpInfo.BackgroundColor3 = Color3.fromRGB(40, 40, 55)
+	gJumpInfo.Text = tostring(calculateJumpPower(workspace.Gravity))
+	gJumpInfo.TextColor3 = Color3.fromRGB(0, 255, 0)
+	gJumpInfo.TextSize = 12
+	gJumpInfo.Font = Enum.Font.GothamBold
+	gJumpInfo.ZIndex = 59
+	Instance.new("UICorner", gJumpInfo).CornerRadius = UDim.new(0, 6)
+
+	local customJumpLbl = Instance.new("TextLabel", gBox)
+	customJumpLbl.Size = UDim2.new(0, 88, 0, 24)
+	customJumpLbl.Position = UDim2.new(0, 8, 0, 77)
+	customJumpLbl.BackgroundTransparency = 1
+	customJumpLbl.Text = "Свой прыжок:"
+	customJumpLbl.TextColor3 = Color3.fromRGB(220, 220, 220)
+	customJumpLbl.TextSize = 11
+	customJumpLbl.Font = Enum.Font.Gotham
+	customJumpLbl.TextXAlignment = Enum.TextXAlignment.Left
+	customJumpLbl.ZIndex = 59
+
+	gJumpInp = Instance.new("TextBox", gBox)
+	gJumpInp.Size = UDim2.new(1, -104, 0, 24)
+	gJumpInp.Position = UDim2.new(0, 96, 0, 77)
+	gJumpInp.BackgroundColor3 = Color3.fromRGB(55, 55, 75)
+	gJumpInp.Text = "50"
+	gJumpInp.TextColor3 = Color3.new(1, 1, 1)
+	gJumpInp.Font = Enum.Font.Gotham
+	gJumpInp.TextSize = 12
+	gJumpInp.ClearTextOnFocus = false
+	gJumpInp.ZIndex = 59
+	Instance.new("UICorner", gJumpInp).CornerRadius = UDim.new(0, 6)
+
+	gJumpInp.FocusLost:Connect(function()
+		local num = tonumber(gJumpInp.Text)
+		if num and num >= 0 then
+			jumpPowerValue = num
+			savedJumpPower = num
+			if not antiJumpOn and player.Character then
+				local hum = player.Character:FindFirstChildOfClass("Humanoid")
+				if hum then
+					hum.UseJumpPower = true
+					hum.JumpPower = num
+				end
+			end
+		else
+			gJumpInp.Text = tostring(savedJumpPower)
+		end
+	end)
+
+	local applyGravBtn = Instance.new("TextButton", gBox)
+	applyGravBtn.Size = UDim2.new(1, -16, 0, 24)
+	applyGravBtn.Position = UDim2.new(0, 8, 0, 106)
+	applyGravBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+	applyGravBtn.Text = "Применить"
+	applyGravBtn.TextColor3 = Color3.new(1, 1, 1)
+	applyGravBtn.Font = Enum.Font.GothamBold
+	applyGravBtn.TextSize = 12
+	applyGravBtn.ZIndex = 59
+	Instance.new("UICorner", applyGravBtn).CornerRadius = UDim.new(0, 6)
+
+	local function makePresetBtn(txt, xScale, xOff, bg)
+		local b = Instance.new("TextButton", gBox)
+		b.Size = UDim2.new(0.24, -2, 0, 24)
+		b.Position = UDim2.new(xScale, xOff, 0, 135)
+		b.BackgroundColor3 = bg or Color3.fromRGB(80, 80, 100)
+		b.Text = txt
+		b.TextColor3 = Color3.new(1, 1, 1)
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 11
+		b.ZIndex = 59
+		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+		return b
+	end
+
+	local lowGravBtn   = makePresetBtn("Низкая",  0,    8)
+	local normGravBtn  = makePresetBtn("Норм",    0.25, 6)
+	local highGravBtn  = makePresetBtn("Высокая", 0.50, 4)
+	local resetGravBtn = makePresetBtn("Сброс",   0.75, 2, Color3.fromRGB(200, 50, 50))
+
+	applyGravBtn.MouseButton1Click:Connect(function()
+		if not setGravity(gInp.Text, true) then
+			gInp.Text = "196.2"
+			setGravity(196.2, true)
+		end
+	end)
+	lowGravBtn.MouseButton1Click:Connect(function()
+		gInp.Text = "1"
+		setGravity(1, true)
+	end)
+	normGravBtn.MouseButton1Click:Connect(function()
+		gInp.Text = "196.2"
+		setGravity(196.2, true)
+	end)
+	highGravBtn.MouseButton1Click:Connect(function()
+		gInp.Text = "500"
+		setGravity(500, true)
+	end)
+	resetGravBtn.MouseButton1Click:Connect(function()
+		gInp.Text = "196.2"
+		gJumpInp.Text = "50"
+		jumpPowerValue = 50
+		savedJumpPower = 50
+		setHoldGrav(false)
+		workspace.Gravity = 196.2
+		updateJumpInfo(196.2)
+		if not antiJumpOn and player.Character then
+			local hum = player.Character:FindFirstChildOfClass("Humanoid")
+			if hum then
+				hum.UseJumpPower = true
+				hum.JumpPower = 50
+			end
+		end
+	end)
+
+	gInp:GetPropertyChangedSignal("Text"):Connect(function()
+		updateJumpInfo(gInp.Text)
+	end)
+	gInp.FocusLost:Connect(function(enterPressed)
+		if enterPressed then
+			setGravity(gInp.Text, true)
+		end
 	end)
 
 	gHold = Instance.new("TextButton", gBox)
-	gHold.Size = UDim2.new(1, -12, 0, 28)
-	gHold.Position = UDim2.new(0, 6, 0, 40)
+	gHold.Size = UDim2.new(1, -16, 0, 26)
+	gHold.Position = UDim2.new(0, 8, 0, 168)
 	gHold.BackgroundColor3 = Color3.fromRGB(150, 100, 0)
 	gHold.Text = "🔒 Держать: Выкл"
 	gHold.TextColor3 = Color3.new(1, 1, 1)
@@ -492,12 +867,9 @@ safeRun(function()
 	Instance.new("UICorner", gHold).CornerRadius = UDim.new(0, 6)
 	gHold.MouseButton1Click:Connect(function() setHoldGrav(not holdGrav) end)
 
-	RunService.Heartbeat:Connect(function()
-		if holdGrav and gravVal and workspace.Gravity ~= gravVal then
-			workspace.Gravity = gravVal
-		end
-	end)
+	updateJumpInfo(workspace.Gravity)
 
+	-- === 🎯 АИМБОТ + МИНИ-КНОПКА ===
 	local tBtn
 	local miniBtn, miniStroke, boundFunc = nil, nil, "Aimbot"
 
@@ -532,34 +904,34 @@ safeRun(function()
 	end
 
 	local row = Instance.new("Frame", Scroll)
-	row.Size = UDim2.new(1, -6, 0, 38)
+	row.Size = UDim2.new(1, -6, 0, 36)
 	row.LayoutOrder = 2
 	row.BackgroundTransparency = 1
 	row.ZIndex = 58
 
 	tBtn = Instance.new("TextButton", row)
-	tBtn.Size = UDim2.new(1, -44, 1, 0)
+	tBtn.Size = UDim2.new(1, -42, 1, 0)
 	tBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
 	tBtn.Text = "🎯 Аимбот [ OFF ]"
 	tBtn.TextColor3 = Color3.fromRGB(220, 220, 220)
 	tBtn.Font = Enum.Font.GothamBold
-	tBtn.TextSize = 14
+	tBtn.TextSize = 13
 	tBtn.ZIndex = 59
 	Instance.new("UICorner", tBtn).CornerRadius = UDim.new(0, 8)
 
 	local gBtn = Instance.new("TextButton", row)
-	gBtn.Size = UDim2.new(0, 38, 1, 0)
-	gBtn.Position = UDim2.new(1, -38, 0, 0)
+	gBtn.Size = UDim2.new(0, 36, 1, 0)
+	gBtn.Position = UDim2.new(1, -36, 0, 0)
 	gBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 62)
 	gBtn.Text = "⚙"
 	gBtn.TextColor3 = Color3.fromRGB(0, 200, 255)
 	gBtn.Font = Enum.Font.GothamBold
-	gBtn.TextSize = 16
+	gBtn.TextSize = 15
 	gBtn.ZIndex = 59
 	Instance.new("UICorner", gBtn).CornerRadius = UDim.new(0, 8)
 
 	local drop = Instance.new("Frame", Scroll)
-	drop.Size = UDim2.new(1, -6, 0, 210)
+	drop.Size = UDim2.new(1, -6, 0, 204)
 	drop.LayoutOrder = 3
 	drop.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
 	drop.Visible = false
@@ -579,8 +951,8 @@ safeRun(function()
 	local bRand, bClose, bFar = mBtn("🎲 Рандомно", 6), mBtn("📍 Ближайшие", 34), mBtn("🔭 Дальние", 62)
 
 	local pSc = Instance.new("ScrollingFrame", drop)
-	pSc.Size = UDim2.new(1, -12, 0, 112)
-	pSc.Position = UDim2.new(0, 6, 0, 92)
+	pSc.Size = UDim2.new(1, -12, 0, 108)
+	pSc.Position = UDim2.new(0, 6, 0, 90)
 	pSc.BackgroundColor3 = Color3.fromRGB(22, 22, 32)
 	pSc.BorderSizePixel = 0
 	pSc.ScrollBarThickness = 4
@@ -648,7 +1020,7 @@ safeRun(function()
 	end
 
 	tBtn.MouseButton1Click:Connect(function() setAimbot(not aimOn) end)
-	gBtn.MouseButton1Click:Connect(function() drop.Visible = not drop.Visible; if drop.Visible then fillPlrs() end end)
+	gBtn.MouseButton1Click:Connect(function() drop.Visible = not drop.Visible; if drop.Visible then fillPlrs() end; syncScriptCanvas() end)
 	bRand.MouseButton1Click:Connect(function() setM("Random") end)
 	bClose.MouseButton1Click:Connect(function() setM("Closest") end)
 	bFar.MouseButton1Click:Connect(function() setM("Farthest") end)
@@ -677,7 +1049,7 @@ safeRun(function()
 	end)
 
 	local addMiniBtn = Instance.new("TextButton", Scroll)
-	addMiniBtn.Size = UDim2.new(1, -6, 0, 36); addMiniBtn.LayoutOrder = 4
+	addMiniBtn.Size = UDim2.new(1, -6, 0, 34); addMiniBtn.LayoutOrder = 4
 	addMiniBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 65); addMiniBtn.Text = "➕ Добавить маленькую кнопку"
 	addMiniBtn.TextColor3 = Color3.fromRGB(0, 200, 255); addMiniBtn.Font = Enum.Font.GothamBold; addMiniBtn.TextSize = 12
 	addMiniBtn.TextWrapped = true; addMiniBtn.ZIndex = 59
@@ -703,6 +1075,7 @@ safeRun(function()
 	addMiniBtn.MouseButton1Click:Connect(function()
 		pickHolder.Visible = not pickHolder.Visible
 		addMiniBtn.Text = pickHolder.Visible and "Выберите функцию, которую хотите сделать маленькой кнопкой" or "➕ Добавить маленькую кнопку"
+		syncScriptCanvas()
 	end)
 
 	local function spawnMiniFor(funcKey)
@@ -712,13 +1085,15 @@ safeRun(function()
 		syncMiniVisual()
 		pickHolder.Visible = false
 		addMiniBtn.Text = "➕ Добавить маленькую кнопку"
+		syncScriptCanvas()
 	end
 
 	pickAim.MouseButton1Click:Connect(function() spawnMiniFor("Aimbot") end)
 	pickGrav.MouseButton1Click:Connect(function() spawnMiniFor("HoldGrav") end)
 
+	-- === 🛠 ПОЧИНИТЬ ДВИЖЕНИЕ ===
 	local fixMoveBtn = Instance.new("TextButton", Scroll)
-	fixMoveBtn.Size = UDim2.new(1, -6, 0, 36); fixMoveBtn.LayoutOrder = 6
+	fixMoveBtn.Size = UDim2.new(1, -6, 0, 34); fixMoveBtn.LayoutOrder = 6
 	fixMoveBtn.BackgroundColor3 = Color3.fromRGB(45, 95, 70); fixMoveBtn.Text = "🛠 Починить движение персонажа"
 	fixMoveBtn.TextColor3 = Color3.new(1, 1, 1); fixMoveBtn.Font = Enum.Font.GothamBold; fixMoveBtn.TextSize = 12; fixMoveBtn.ZIndex = 59
 	Instance.new("UICorner", fixMoveBtn).CornerRadius = UDim.new(0, 8)
@@ -727,12 +1102,1067 @@ safeRun(function()
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
 		if hum then
-			hum.PlatformStand = false; hum.Sit = false; hum.WalkSpeed = 16; hum.UseJumpPower = true; hum.JumpPower = 50
+			hum.PlatformStand = false; hum.Sit = false; hum.WalkSpeed = speedValue; hum.UseJumpPower = true; hum.JumpPower = jumpPowerValue
 			hum:ChangeState(Enum.HumanoidStateType.GettingUp)
 		end
 		if hrp and hrp:IsA("BasePart") then hrp.Anchored = false end
 	end)
 
+	-- === NOCLIP (исправленный) ===
+	makeToggleRow("🚫 Noclip", 7, false, function(state)
+		noclipOn = state
+		if state then applyNoclip() else removeNoclip() end
+	end)
+
+	RunService.Stepped:Connect(function()
+		if noclipOn then applyNoclip() end
+	end)
+
+	-- === FLY ===
+	local flyBV, flyBG, flyConn
+	local function cleanFlyObjects()
+		if player.Character then
+			local root = player.Character:FindFirstChild("HumanoidRootPart")
+			if root then
+				for _, obj in ipairs(root:GetChildren()) do
+					if obj:IsA("BodyVelocity") or obj:IsA("BodyGyro") then
+						obj:Destroy()
+					end
+				end
+			end
+			local hum = player.Character:FindFirstChildOfClass("Humanoid")
+			if hum then hum.PlatformStand = false end
+		end
+	end
+
+	local function startFly()
+		local char = player.Character
+		if not char then return end
+		local root = char:FindFirstChild("HumanoidRootPart")
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if not root or not hum then return end
+
+		if flyConn then flyConn:Disconnect() flyConn = nil end
+		if flyBV then flyBV:Destroy() flyBV = nil end
+		if flyBG then flyBG:Destroy() flyBG = nil end
+		cleanFlyObjects()
+
+		hum.PlatformStand = true
+
+		flyBV = Instance.new("BodyVelocity")
+		flyBV.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+		flyBV.Velocity = Vector3.zero
+		flyBV.P = 1250
+		flyBV.Parent = root
+
+		flyBG = Instance.new("BodyGyro")
+		flyBG.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+		flyBG.P = 1250
+		flyBG.D = 50
+		flyBG.CFrame = root.CFrame
+		flyBG.Parent = root
+
+		flyConn = RunService.RenderStepped:Connect(function()
+			if not flyOn or not player.Character then return end
+			local cam = workspace.CurrentCamera
+			local h = player.Character:FindFirstChildOfClass("Humanoid")
+			local r = player.Character:FindFirstChild("HumanoidRootPart")
+			if not cam or not h or not r then return end
+
+			local moveDir = h.MoveDirection
+			local vel = Vector3.zero
+
+			if moveDir.Magnitude > 0 then
+				local camLook = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
+				local camRight = Vector3.new(cam.CFrame.RightVector.X, 0, cam.CFrame.RightVector.Z)
+				if camLook.Magnitude > 0 then camLook = camLook.Unit end
+				if camRight.Magnitude > 0 then camRight = camRight.Unit end
+				local forwardAmount = moveDir:Dot(camLook)
+				local rightAmount = moveDir:Dot(camRight)
+				local horiz = camLook * forwardAmount + camRight * rightAmount
+				if horiz.Magnitude > 0 then
+					vel = horiz.Unit * flySpeedValue
+				end
+			end
+
+			if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+				vel = vel + Vector3.new(0, flySpeedValue, 0)
+			end
+			if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+				vel = vel - Vector3.new(0, flySpeedValue, 0)
+			end
+
+			if flyBV and flyBV.Parent then flyBV.Velocity = vel end
+			if flyBG and flyBG.Parent then
+				flyBG.CFrame = CFrame.new(r.Position, r.Position + cam.CFrame.LookVector)
+			end
+		end)
+	end
+
+	local function stopFly()
+		if flyConn then flyConn:Disconnect() flyConn = nil end
+		if flyBV then flyBV:Destroy() flyBV = nil end
+		if flyBG then flyBG:Destroy() flyBG = nil end
+		cleanFlyObjects()
+	end
+	stopFlyFn = stopFly
+
+	makeToggleRow("✈ Fly", 8, false, function(state)
+		flyOn = state
+		if state then startFly() else stopFly() end
+	end)
+
+	-- === INFINITE JUMP & ANTI-JUMP ===
+	makeToggleRow("🦘 Infinite Jump", 9, false, function(state)
+		infJumpOn = state
+	end)
+
+	UserInputService.JumpRequest:Connect(function()
+		if infJumpOn and not antiJumpOn and player.Character then
+			local hum = player.Character:FindFirstChildOfClass("Humanoid")
+			if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+		end
+	end)
+
+	local function enableAntiJump()
+		if player.Character then
+			local hum = player.Character:FindFirstChildOfClass("Humanoid")
+			if hum then
+				hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+				hum.JumpPower = 0
+				hum.JumpHeight = 0
+			end
+		end
+	end
+
+	local function disableAntiJump()
+		if player.Character then
+			local hum = player.Character:FindFirstChildOfClass("Humanoid")
+			if hum then
+				hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+				hum.JumpPower = jumpPowerValue
+				hum.JumpHeight = jumpPowerValue / 10
+			end
+		end
+	end
+
+	makeToggleRow("🚫 Anti-Jump", 10, false, function(state)
+		antiJumpOn = state
+		if state then enableAntiJump() else disableAntiJump() end
+	end)
+
+	-- === FAKE HEADLESS ===
+	local function enableFakeHeadless()
+		if player.Character then
+			local head = player.Character:FindFirstChild("Head")
+			if head then
+				head.Transparency = 1
+				local face = head:FindFirstChild("face")
+				if face then face.Transparency = 1 end
+			end
+		end
+	end
+
+	local function disableFakeHeadless()
+		if player.Character then
+			local head = player.Character:FindFirstChild("Head")
+			if head then
+				head.Transparency = 0
+				local face = head:FindFirstChild("face")
+				if face then face.Transparency = 0 end
+			end
+		end
+	end
+
+	makeToggleRow("🎭 Fake Headless", 11, false, function(state)
+		fakeHeadlessOn = state
+		if state then enableFakeHeadless() else disableFakeHeadless() end
+	end)
+
+	-- === AUTO WALLHOP ===
+	local wallHopConn = nil
+	local canHop = true
+	local currentChar, currentRoot, currentHum
+
+	local function updateWallhopRefs()
+		currentChar = player.Character
+		if currentChar then
+			currentRoot = currentChar:FindFirstChild("HumanoidRootPart")
+			currentHum = currentChar:FindFirstChildOfClass("Humanoid")
+		else
+			currentRoot, currentHum = nil, nil
+		end
+	end
+
+	player.CharacterAdded:Connect(function() task.wait(0.5) updateWallhopRefs() end)
+	player.CharacterRemoving:Connect(function() currentChar, currentRoot, currentHum = nil, nil, nil end)
+
+	local function startWallHop()
+		if wallHopConn then wallHopConn:Disconnect() end
+		updateWallhopRefs()
+		canHop = true
+
+		wallHopConn = RunService.PreSimulation:Connect(function()
+			if not wallHopOn then return end
+			if not currentChar or not currentRoot or not currentHum or currentHum.Health <= 0 then
+				updateWallhopRefs()
+				return
+			end
+
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Blacklist
+			params.FilterDescendantsInstances = {currentChar}
+
+			local origin = currentRoot.Position + Vector3.new(0, -1, 0)
+			local direction = currentRoot.CFrame.LookVector * 1.5
+			local wallResult = workspace:Raycast(origin, direction, params)
+
+			if wallResult and currentHum.FloorMaterial == Enum.Material.Air then
+				local hitPart = wallResult.Instance
+				local topPoint = wallResult.Position + Vector3.new(0, 0.1, 0)
+				local upperCheck = workspace:Raycast(topPoint, Vector3.new(0, 2, 0), params)
+
+				if upperCheck and upperCheck.Instance ~= hitPart then
+					if currentRoot.AssemblyLinearVelocity.Y < -1 and canHop then
+						canHop = false
+						local originalYaw = currentRoot.Orientation.Y
+						local flickAngle = 35 * (math.random(0, 1) == 0 and -1 or 1)
+						local newYaw = originalYaw + flickAngle
+						currentRoot.CFrame = CFrame.new(currentRoot.Position) * CFrame.Angles(0, math.rad(newYaw), 0)
+						currentHum:ChangeState(Enum.HumanoidStateType.Jumping)
+						task.delay(0.1, function()
+							if currentRoot and currentRoot.Parent then
+								currentRoot.CFrame = CFrame.new(currentRoot.Position) * CFrame.Angles(0, math.rad(originalYaw), 0)
+							end
+						end)
+					end
+				end
+			end
+
+			if currentRoot.AssemblyLinearVelocity.Y > 0 then canHop = true end
+		end)
+	end
+
+	local function stopWallHop()
+		if wallHopConn then wallHopConn:Disconnect() wallHopConn = nil end
+	end
+	stopWallHopFn = stopWallHop
+
+	makeToggleRow("🧗 Auto Wallhop", 12, false, function(state)
+		wallHopOn = state
+		if state then startWallHop() else stopWallHop() end
+	end)
+
+	-- === ESP ===
+	local espObjects = {}
+	local function createESP(target)
+		if target == player or espObjects[target] or not target.Character then return end
+		local root = target.Character:FindFirstChild("HumanoidRootPart")
+		if not root then return end
+		local box = Instance.new("BoxHandleAdornment")
+		box.Size = Vector3.new(3, 5, 2)
+		box.Adornee = root
+		box.AlwaysOnTop = true
+		box.ZIndex = 5
+		box.Transparency = 0.5
+		box.Color3 = Color3.fromRGB(255, 0, 0)
+		box.Parent = target.Character
+		espObjects[target] = box
+	end
+
+	local function clearESP()
+		for _, box in pairs(espObjects) do
+			pcall(function() box:Destroy() end)
+		end
+		espObjects = {}
+	end
+	clearESPFn = clearESP
+
+	makeToggleRow("👁 ESP", 13, false, function(state)
+		espOn = state
+		if state then
+			clearESP()
+			for _, plr in ipairs(Players:GetPlayers()) do
+				if plr ~= player and plr.Character then createESP(plr) end
+			end
+		else
+			clearESP()
+		end
+	end)
+
+	-- === FULLBRIGHT ===
+	local oldBrightness
+	local function toggleFullbright(state)
+		if state then
+			if not oldBrightness then oldBrightness = Lighting.Brightness end
+			Lighting.Brightness = 3
+			Lighting.Ambient = Color3.fromRGB(200, 200, 200)
+			Lighting.OutdoorAmbient = Color3.fromRGB(200, 200, 200)
+		else
+			Lighting.Brightness = oldBrightness or 1
+			Lighting.Ambient = Color3.fromRGB(70, 70, 70)
+			Lighting.OutdoorAmbient = Color3.fromRGB(70, 70, 70)
+		end
+	end
+	toggleFullbrightFn = toggleFullbright
+
+	makeToggleRow("💡 Fullbright", 14, false, function(state)
+		fullbrightOn = state
+		toggleFullbright(state)
+	end)
+
+	-- === SPEED & FLY SPEED ===
+	makeNumberBoxRow("⚡ Speed игрока", 16, 15, function(value)
+		speedValue = value
+		if player.Character then
+			local hum = player.Character:FindFirstChildOfClass("Humanoid")
+			if hum then hum.WalkSpeed = value end
+		end
+	end)
+
+	makeNumberBoxRow("✈ Fly Speed", 50, 16, function(value)
+		flySpeedValue = value
+	end)
+
+	-- === 🧬 МОРФ В ИГРОКА (+АНИМАЦИИ) ===
+	local morphHolder = Instance.new("Frame", Scroll)
+	morphHolder.Size = UDim2.new(1, -6, 0, 102)
+	morphHolder.LayoutOrder = 17
+	morphHolder.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
+	morphHolder.ZIndex = 58
+	Instance.new("UICorner", morphHolder).CornerRadius = UDim.new(0, 8)
+
+	local morphTitle = Instance.new("TextLabel", morphHolder)
+	morphTitle.Size = UDim2.new(1, -12, 0, 18)
+	morphTitle.Position = UDim2.new(0, 8, 0, 3)
+	morphTitle.BackgroundTransparency = 1
+	morphTitle.Text = "🧬 Морф в игрока (+анимации)"
+	morphTitle.TextColor3 = Color3.fromRGB(180, 0, 255)
+	morphTitle.TextSize = 12
+	morphTitle.Font = Enum.Font.GothamBold
+	morphTitle.TextXAlignment = Enum.TextXAlignment.Left
+	morphTitle.ZIndex = 59
+
+	local morphBtn = Instance.new("TextButton", morphHolder)
+	morphBtn.Size = UDim2.new(1, -16, 0, 30)
+	morphBtn.Position = UDim2.new(0, 8, 0, 24)
+	morphBtn.BackgroundColor3 = Color3.fromRGB(180, 0, 255)
+	morphBtn.Text = "MORPH"
+	morphBtn.TextColor3 = Color3.new(1, 1, 1)
+	morphBtn.Font = Enum.Font.GothamBold
+	morphBtn.TextSize = 13
+	morphBtn.ZIndex = 59
+	Instance.new("UICorner", morphBtn).CornerRadius = UDim.new(0, 6)
+
+	local morphInput = Instance.new("TextBox", morphHolder)
+	morphInput.Size = UDim2.new(1, -16, 0, 30)
+	morphInput.Position = UDim2.new(0, 8, 0, 60)
+	morphInput.BackgroundColor3 = Color3.fromRGB(55, 55, 75)
+	morphInput.Text = ""
+	morphInput.PlaceholderText = "Ник или User ID..."
+	morphInput.TextColor3 = Color3.new(1, 1, 1)
+	morphInput.TextSize = 13
+	morphInput.Font = Enum.Font.Gotham
+	morphInput.ClearTextOnFocus = false
+	morphInput.ZIndex = 59
+	Instance.new("UICorner", morphInput).CornerRadius = UDim.new(0, 6)
+
+	local morphHue = 0
+	RunService.RenderStepped:Connect(function(dt)
+		if morphBtn and morphBtn.Parent then
+			morphHue = (morphHue + (dt * 0.3)) % 1
+			morphBtn.BackgroundColor3 = Color3.fromHSV(morphHue, 0.7, 0.8)
+		end
+	end)
+
+	morphBtn.MouseButton1Click:Connect(function()
+		local targetInput = tostring(morphInput.Text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+
+		if not character or not humanoid or targetInput == "" then
+			morphBtn.Text = "❌ Пусто"
+			task.wait(1)
+			morphBtn.Text = "MORPH"
+			return
+		end
+
+		local targetUserId = tonumber(targetInput)
+		if not targetUserId then
+			local idSuccess, idResult = pcall(function()
+				return Players:GetUserIdFromNameAsync(targetInput)
+			end)
+			if idSuccess then
+				targetUserId = idResult
+			else
+				morphBtn.Text = "❌ Ник не найден"
+				task.wait(1.5)
+				morphBtn.Text = "MORPH"
+				return
+			end
+		end
+
+		morphBtn.Text = "⏳ Загрузка..."
+
+		local modelSuccess, generatedModel = pcall(function()
+			local desc = Players:GetHumanoidDescriptionFromUserId(targetUserId)
+			return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R6)
+		end)
+
+		if modelSuccess and generatedModel then
+			for _, item in ipairs(character:GetChildren()) do
+				if item:IsA("Accessory") or item:IsA("Clothing") or item:IsA("ShirtGraphic") or item:IsA("BodyColors") or item:IsA("CharacterMesh") then
+					item:Destroy()
+				end
+			end
+
+			for _, targetItem in ipairs(generatedModel:GetChildren()) do
+				local existingPart = character:FindFirstChild(targetItem.Name)
+				if existingPart and existingPart:IsA("BasePart") and existingPart.Name ~= "HumanoidRootPart" and targetItem:IsA("BasePart") then
+					existingPart.Color = targetItem.Color
+				end
+			end
+
+			local targetHead = generatedModel:FindFirstChild("Head")
+			local currentHead = character:FindFirstChild("Head")
+			if targetHead and currentHead then
+				local oldFace = currentHead:FindFirstChildOfClass("Decal")
+				if oldFace then oldFace:Destroy() end
+
+				local newFace = targetHead:FindFirstChildOfClass("Decal")
+				if newFace then
+					newFace:Clone().Parent = currentHead
+				else
+					local defaultFace = Instance.new("Decal")
+					defaultFace.Name = "face"
+					defaultFace.Texture = "rbxasset://textures/face.png"
+					defaultFace.Parent = currentHead
+				end
+
+				local oldMesh = currentHead:FindFirstChildOfClass("SpecialMesh")
+				if oldMesh then oldMesh:Destroy() end
+
+				local newMesh = targetHead:FindFirstChildOfClass("SpecialMesh")
+				if newMesh then
+					newMesh:Clone().Parent = currentHead
+				end
+			end
+
+			for _, item in ipairs(generatedModel:GetChildren()) do
+				if item:IsA("Clothing") or item:IsA("ShirtGraphic") or item:IsA("BodyColors") or item:IsA("CharacterMesh") then
+					item:Clone().Parent = character
+				elseif item:IsA("Accessory") then
+					local clonedAccessory = item:Clone()
+					local handle = clonedAccessory:FindFirstChild("Handle")
+					if handle then
+						local attachment = handle:FindFirstChildOfClass("Attachment")
+						if attachment then
+							local targetAttachment = character:FindFirstChild(attachment.Name, true)
+							if targetAttachment then
+								handle.CFrame = targetAttachment.WorldCFrame
+								local weld = Instance.new("Weld")
+								weld.Name = "AccessoryWeld"
+								weld.Part0 = handle
+								weld.Part1 = targetAttachment.Parent
+								weld.C0 = attachment.CFrame
+								weld.C1 = targetAttachment.CFrame
+								weld.Parent = handle
+							end
+						end
+					end
+					clonedAccessory.Parent = character
+				end
+			end
+
+			generatedModel:Destroy()
+
+			local hum = character:FindFirstChildOfClass("Humanoid")
+			if hum then
+				local oldAnimator = hum:FindFirstChildOfClass("Animator")
+				if oldAnimator then oldAnimator:Destroy() end
+
+				task.wait()
+
+				local newAnimator = Instance.new("Animator")
+				newAnimator.Parent = hum
+
+				local okDesc, desc = pcall(function()
+					return Players:GetHumanoidDescriptionFromUserId(targetUserId)
+				end)
+
+				local loadedCount = 0
+				if okDesc and desc then
+					local animIDs = {
+						{name = "idle", id = desc.IdleAnimation, priority = "Idle"},
+						{name = "walk", id = desc.WalkAnimation, priority = "Movement"},
+						{name = "run", id = desc.RunAnimation, priority = "Movement"},
+						{name = "jump", id = desc.JumpAnimation, priority = "Movement"},
+						{name = "fall", id = desc.FallAnimation, priority = "Movement"},
+						{name = "climb", id = desc.ClimbAnimation, priority = "Movement"},
+						{name = "swim", id = desc.SwimAnimation, priority = "Movement"},
+						{name = "swimidle", id = desc.SwimIdleAnimation, priority = "Idle"}
+					}
+
+					for _, anim in ipairs(animIDs) do
+						if anim.id and anim.id ~= 0 then
+							local animObj = Instance.new("Animation")
+							animObj.AnimationId = "rbxassetid://" .. tostring(anim.id)
+
+							local ok, track = pcall(function()
+								return newAnimator:LoadAnimation(animObj)
+							end)
+
+							if ok and track then
+								if anim.priority == "Movement" then
+									track.Priority = Enum.AnimationPriority.Movement
+								else
+									track.Priority = Enum.AnimationPriority.Idle
+								end
+								track.Looped = true
+								track:Play()
+								loadedCount = loadedCount + 1
+							end
+						end
+					end
+				end
+
+				if loadedCount == 0 then
+					morphBtn.Text = "⚠️ Анимации нет"
+					task.wait(1.5)
+				end
+			end
+
+			morphBtn.Text = "✅ Готово!"
+			task.wait(1.5)
+			morphBtn.Text = "MORPH"
+		else
+			morphBtn.Text = "❌ Ошибка"
+			task.wait(1.5)
+			morphBtn.Text = "MORPH"
+		end
+	end)
+
+	-- === 🌀 STUDS ДЛЯ ТЕЛЕПОРТА + ТЕЛЕПОРТ ВПЕРЁД ===
+	local tpHolder = Instance.new("Frame", Scroll)
+	tpHolder.Size = UDim2.new(1, -6, 0, 58)
+	tpHolder.LayoutOrder = 18
+	tpHolder.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
+	tpHolder.ZIndex = 58
+	Instance.new("UICorner", tpHolder).CornerRadius = UDim.new(0, 8)
+
+	local tpLabel = Instance.new("TextLabel", tpHolder)
+	tpLabel.Size = UDim2.new(1, -12, 0, 20)
+	tpLabel.Position = UDim2.new(0, 8, 0, 3)
+	tpLabel.BackgroundTransparency = 1
+	tpLabel.Text = "🌀 Studs для телепорта (1 stud = 1 метр)"
+	tpLabel.TextColor3 = Color3.fromRGB(220, 220, 220)
+	tpLabel.TextSize = 12
+	tpLabel.Font = Enum.Font.GothamBold
+	tpLabel.TextXAlignment = Enum.TextXAlignment.Left
+	tpLabel.ZIndex = 59
+
+	local tpBox = Instance.new("TextBox", tpHolder)
+	tpBox.Size = UDim2.new(1, -16, 0, 26)
+	tpBox.Position = UDim2.new(0, 8, 0, 26)
+	tpBox.BackgroundColor3 = Color3.fromRGB(55, 55, 75)
+	tpBox.Text = "2"
+	tpBox.PlaceholderText = "Сколько studs?"
+	tpBox.TextColor3 = Color3.fromRGB(0, 200, 255)
+	tpBox.TextSize = 13
+	tpBox.Font = Enum.Font.GothamBold
+	tpBox.ClearTextOnFocus = false
+	tpBox.ZIndex = 59
+	Instance.new("UICorner", tpBox).CornerRadius = UDim.new(0, 6)
+
+	tpBox.FocusLost:Connect(function()
+		local num = tonumber(tpBox.Text)
+		if num and num > 0 then
+			teleportStuds = num
+			tpBox.Text = tostring(num)
+		else
+			tpBox.Text = "2"
+			teleportStuds = 2
+		end
+	end)
+
+	local tpBtn = Instance.new("TextButton", Scroll)
+	tpBtn.Size = UDim2.new(1, -6, 0, 36)
+	tpBtn.LayoutOrder = 19
+	tpBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
+	tpBtn.Text = "🌀 Телепорт вперёд"
+	tpBtn.TextColor3 = Color3.fromRGB(0, 200, 255)
+	tpBtn.TextSize = 13
+	tpBtn.Font = Enum.Font.GothamBold
+	tpBtn.ZIndex = 58
+	Instance.new("UICorner", tpBtn).CornerRadius = UDim.new(0, 8)
+
+	tpBtn.MouseButton1Click:Connect(function()
+		local character = player.Character
+		local hrp = character and character:FindFirstChild("HumanoidRootPart")
+		if not hrp then return end
+		local dist = tonumber(teleportStuds) or 2
+		hrp.CFrame = hrp.CFrame + (hrp.CFrame.LookVector * dist)
+	end)
+
+	-- === 💥 ЛАГ (1 СЕК) ===
+	local lagBtn = Instance.new("TextButton", Scroll)
+	lagBtn.Size = UDim2.new(1, -6, 0, 36)
+	lagBtn.LayoutOrder = 20
+	lagBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
+	lagBtn.Text = "💥 Лаг (1 сек)"
+	lagBtn.TextColor3 = Color3.fromRGB(180, 0, 255)
+	lagBtn.TextSize = 13
+	lagBtn.Font = Enum.Font.GothamBold
+	lagBtn.ZIndex = 58
+	Instance.new("UICorner", lagBtn).CornerRadius = UDim.new(0, 8)
+
+	lagBtn.MouseButton1Click:Connect(function()
+		lagBtn.Text = "💥 Лагает..."
+		lagBtn.BackgroundColor3 = Color3.fromRGB(60, 20, 70)
+		local startTime = tick()
+
+		for _ = 1, 50 do
+			coroutine.wrap(function()
+				local x = 0
+				while tick() - startTime < 1 do
+					for j = 1, 1000 do
+						x = x + math.sqrt(j) * math.sin(j) * math.cos(j)
+					end
+				end
+			end)()
+		end
+
+		local parts = {}
+		for _ = 1, 200 do
+			local part = Instance.new("Part")
+			part.Size = Vector3.new(1, 1, 1)
+			part.Position = Vector3.new(math.random(-100, 100), math.random(0, 100), math.random(-100, 100))
+			part.Anchored = true
+			part.CanCollide = false
+			part.Transparency = 0.5
+			part.Parent = workspace
+			table.insert(parts, part)
+		end
+
+		task.spawn(function()
+			task.wait(1)
+			for _, part in ipairs(parts) do
+				if part and part.Parent then part:Destroy() end
+			end
+		end)
+
+		task.wait(1)
+		lagBtn.Text = "💥 Лаг (1 сек)"
+		lagBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
+	end)
+
+	-- === 🎭 ЭМОЦИИ (кнопка + окно слотов/эмоций) ===
+	local EmoteBtn = Instance.new("TextButton", ScreenGui)
+	EmoteBtn.Name = "EmoteToggleBtn"
+	EmoteBtn.Size = UDim2.new(0, 130, 0, 34)
+	EmoteBtn.Position = UDim2.new(0.5, -65, 0, 12)
+	EmoteBtn.BackgroundColor3 = Color3.fromRGB(180, 0, 255)
+	EmoteBtn.BorderSizePixel = 0
+	EmoteBtn.Text = "🎭 Эмоции"
+	EmoteBtn.TextColor3 = Color3.new(1, 1, 1)
+	EmoteBtn.Font = Enum.Font.GothamBold
+	EmoteBtn.TextSize = 13
+	EmoteBtn.ZIndex = 205
+	EmoteBtn.Visible = false
+	EmoteBtn.Parent = ScreenGui
+	Instance.new("UICorner", EmoteBtn).CornerRadius = UDim.new(0, 8)
+	local wasEmoteBtnDragged = makeMovable(EmoteBtn, EmoteBtn)
+
+	local allEmotes = {
+		{name = "Танцевать", command = "dance"},
+		{name = "Танцевать 1", command = "dance1"},
+		{name = "Танцевать 2", command = "dance2"},
+		{name = "Танцевать 3", command = "dance3"},
+		{name = "Танцевать 4", command = "dance4"},
+		{name = "Танцевать 5", command = "dance5"},
+		{name = "Танцевать 6", command = "dance6"},
+		{name = "Танцевать 7", command = "dance7"},
+		{name = "Танцевать 8", command = "dance8"},
+		{name = "Танцевать 9", command = "dance9"},
+		{name = "Танцевать 10", command = "dance10"},
+		{name = "Махать", command = "wave"},
+		{name = "Смеяться", command = "laugh"},
+		{name = "Радоваться", command = "cheer"},
+		{name = "Показывать", command = "point"}
+	}
+
+	local emoteSlots = {}
+	for i = 1, 20 do emoteSlots[i] = nil end
+	local deleteModeActive = false
+
+	local function sendEmote(command)
+		local message = "/e " .. command
+		pcall(function()
+			local chatService = game:GetService("Chat")
+			if chatService and player.Character and player.Character:FindFirstChild("Head") then
+				chatService:Chat(player.Character.Head, message, Enum.ChatColor.White)
+			end
+		end)
+		pcall(function()
+			local textChannels = TextChatService:FindFirstChild("TextChannels")
+			if textChannels then
+				local generalChannel = textChannels:FindFirstChild("RBXGeneral")
+				if generalChannel then
+					generalChannel:SendAsync(message)
+				end
+			end
+		end)
+	end
+
+	local EmoteFrame = Instance.new("Frame", ScreenGui)
+	EmoteFrame.Name = "EmoteMenuFrame"
+	EmoteFrame.Size = UDim2.new(0, 420, 0, 470)
+	EmoteFrame.Position = UDim2.new(0.5, -210, 0.5, -235)
+	EmoteFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 28)
+	EmoteFrame.BorderSizePixel = 0
+	EmoteFrame.Visible = false
+	EmoteFrame.ZIndex = 220
+	Instance.new("UICorner", EmoteFrame).CornerRadius = UDim.new(0, 12)
+	local EmoteFrameStroke = Instance.new("UIStroke", EmoteFrame)
+	EmoteFrameStroke.Color = Color3.fromRGB(180, 0, 255)
+	EmoteFrameStroke.Thickness = 1.5
+
+	local EmoteTitle = Instance.new("TextLabel", EmoteFrame)
+	EmoteTitle.Size = UDim2.new(1, -40, 0, 38)
+	EmoteTitle.BackgroundColor3 = Color3.fromRGB(30, 30, 42)
+	EmoteTitle.Text = "  🎭 Меню эмоций"
+	EmoteTitle.TextColor3 = Color3.fromRGB(180, 0, 255)
+	EmoteTitle.Font = Enum.Font.GothamBold
+	EmoteTitle.TextSize = 16
+	EmoteTitle.TextXAlignment = Enum.TextXAlignment.Left
+	EmoteTitle.Active = true
+	EmoteTitle.ZIndex = 221
+	Instance.new("UICorner", EmoteTitle).CornerRadius = UDim.new(0, 12)
+	makeMovable(EmoteFrame, EmoteTitle)
+
+	local CloseEmoteBtn = Instance.new("TextButton", EmoteFrame)
+	CloseEmoteBtn.Size = UDim2.new(0, 28, 0, 28)
+	CloseEmoteBtn.Position = UDim2.new(1, -34, 0, 5)
+	CloseEmoteBtn.BackgroundColor3 = Color3.fromRGB(220, 50, 50)
+	CloseEmoteBtn.Text = "X"
+	CloseEmoteBtn.TextColor3 = Color3.new(1, 1, 1)
+	CloseEmoteBtn.Font = Enum.Font.GothamBold
+	CloseEmoteBtn.TextSize = 14
+	CloseEmoteBtn.ZIndex = 222
+	Instance.new("UICorner", CloseEmoteBtn).CornerRadius = UDim.new(1, 0)
+
+	local SlotsTab = Instance.new("TextButton", EmoteFrame)
+	SlotsTab.Size = UDim2.new(0.47, 0, 0, 28)
+	SlotsTab.Position = UDim2.new(0, 10, 0, 44)
+	SlotsTab.BackgroundColor3 = Color3.fromRGB(180, 0, 255)
+	SlotsTab.Text = "🎭 Мои слоты"
+	SlotsTab.TextColor3 = Color3.new(1, 1, 1)
+	SlotsTab.Font = Enum.Font.GothamBold
+	SlotsTab.TextSize = 12
+	SlotsTab.ZIndex = 221
+	Instance.new("UICorner", SlotsTab).CornerRadius = UDim.new(0, 6)
+
+	local AllTab = Instance.new("TextButton", EmoteFrame)
+	AllTab.Size = UDim2.new(0.47, 0, 0, 28)
+	AllTab.Position = UDim2.new(0.53, -6, 0, 44)
+	AllTab.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
+	AllTab.Text = "📋 Все эмоции"
+	AllTab.TextColor3 = Color3.new(1, 1, 1)
+	AllTab.Font = Enum.Font.GothamBold
+	AllTab.TextSize = 12
+	AllTab.ZIndex = 221
+	Instance.new("UICorner", AllTab).CornerRadius = UDim.new(0, 6)
+
+	local SlotsContent = Instance.new("Frame", EmoteFrame)
+	SlotsContent.Size = UDim2.new(1, -20, 1, -155)
+	SlotsContent.Position = UDim2.new(0, 10, 0, 78)
+	SlotsContent.BackgroundTransparency = 1
+	SlotsContent.Visible = true
+	SlotsContent.ZIndex = 221
+
+	local slotButtons = {}
+	local activePickerFrame = nil
+
+	local function closeEmotePicker()
+		if activePickerFrame then
+			pcall(function() activePickerFrame:Destroy() end)
+			activePickerFrame = nil
+		end
+	end
+
+	local function updateSlotDisplay(index)
+		local slot = slotButtons[index]
+		if not slot then return end
+		if emoteSlots[index] then
+			slot.Text = emoteSlots[index].name
+			slot.BackgroundColor3 = Color3.fromRGB(100, 50, 150)
+		else
+			slot.Text = "+"
+			slot.BackgroundColor3 = Color3.fromRGB(50, 50, 65)
+		end
+	end
+
+	for i = 1, 20 do
+		local rowIdx = math.floor((i - 1) / 5)
+		local colIdx = (i - 1) % 5
+
+		local slot = Instance.new("TextButton", SlotsContent)
+		slot.Size = UDim2.new(0, 72, 0, 70)
+		slot.Position = UDim2.new(0, colIdx * 78, 0, rowIdx * 76)
+		slot.BackgroundColor3 = Color3.fromRGB(50, 50, 65)
+		slot.Text = "+"
+		slot.TextColor3 = Color3.new(1, 1, 1)
+		slot.Font = Enum.Font.GothamBold
+		slot.TextSize = 11
+		slot.TextWrapped = true
+		slot.ZIndex = 222
+		Instance.new("UICorner", slot).CornerRadius = UDim.new(0, 8)
+		slotButtons[i] = slot
+
+		slot.MouseButton1Click:Connect(function()
+			if deleteModeActive then
+				emoteSlots[i] = nil
+				updateSlotDisplay(i)
+			elseif emoteSlots[i] then
+				sendEmote(emoteSlots[i].command)
+			else
+				closeEmotePicker()
+				local selFrame = Instance.new("Frame", ScreenGui)
+				selFrame.Size = UDim2.new(0, 250, 0, 340)
+				selFrame.Position = UDim2.new(0.5, -125, 0.5, -170)
+				selFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 42)
+				selFrame.BorderSizePixel = 0
+				selFrame.ZIndex = 240
+				Instance.new("UICorner", selFrame).CornerRadius = UDim.new(0, 10)
+				activePickerFrame = selFrame
+
+				local selTitle = Instance.new("TextLabel", selFrame)
+				selTitle.Size = UDim2.new(1, -34, 0, 34)
+				selTitle.BackgroundColor3 = Color3.fromRGB(50, 50, 65)
+				selTitle.Text = "  Слот " .. i .. " — выбери эмоцию"
+				selTitle.TextColor3 = Color3.new(1, 1, 1)
+				selTitle.Font = Enum.Font.GothamBold
+				selTitle.TextSize = 12
+				selTitle.TextXAlignment = Enum.TextXAlignment.Left
+				selTitle.ZIndex = 241
+				Instance.new("UICorner", selTitle).CornerRadius = UDim.new(0, 10)
+
+				local selClose = Instance.new("TextButton", selFrame)
+				selClose.Size = UDim2.new(0, 24, 0, 24)
+				selClose.Position = UDim2.new(1, -29, 0, 5)
+				selClose.BackgroundColor3 = Color3.fromRGB(220, 50, 50)
+				selClose.Text = "X"
+				selClose.TextColor3 = Color3.new(1, 1, 1)
+				selClose.Font = Enum.Font.GothamBold
+				selClose.TextSize = 13
+				selClose.ZIndex = 242
+				Instance.new("UICorner", selClose).CornerRadius = UDim.new(1, 0)
+
+				local selScroll = Instance.new("ScrollingFrame", selFrame)
+				selScroll.Size = UDim2.new(1, -10, 1, -44)
+				selScroll.Position = UDim2.new(0, 5, 0, 39)
+				selScroll.BackgroundTransparency = 1
+				selScroll.BorderSizePixel = 0
+				selScroll.ScrollBarThickness = 5
+				selScroll.ScrollBarImageColor3 = Color3.fromRGB(180, 0, 255)
+				selScroll.CanvasSize = UDim2.new(0, 0, 0, #allEmotes * 40 + 8)
+				selScroll.ZIndex = 241
+
+				for j, emote in ipairs(allEmotes) do
+					local emoteBtn = Instance.new("TextButton", selScroll)
+					emoteBtn.Size = UDim2.new(1, -8, 0, 34)
+					emoteBtn.Position = UDim2.new(0, 4, 0, (j - 1) * 40 + 4)
+					emoteBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
+					emoteBtn.Text = emote.name
+					emoteBtn.TextColor3 = Color3.new(1, 1, 1)
+					emoteBtn.Font = Enum.Font.GothamBold
+					emoteBtn.TextSize = 12
+					emoteBtn.ZIndex = 242
+					Instance.new("UICorner", emoteBtn).CornerRadius = UDim.new(0, 6)
+
+					emoteBtn.MouseButton1Click:Connect(function()
+						emoteSlots[i] = {name = emote.name, command = emote.command}
+						updateSlotDisplay(i)
+						closeEmotePicker()
+					end)
+				end
+
+				selClose.MouseButton1Click:Connect(closeEmotePicker)
+			end
+		end)
+	end
+	for i = 1, 20 do updateSlotDisplay(i) end
+
+	local AllContent = Instance.new("ScrollingFrame", EmoteFrame)
+	AllContent.Size = UDim2.new(1, -20, 1, -155)
+	AllContent.Position = UDim2.new(0, 10, 0, 78)
+	AllContent.BackgroundTransparency = 1
+	AllContent.BorderSizePixel = 0
+	AllContent.ScrollBarThickness = 5
+	AllContent.ScrollBarImageColor3 = Color3.fromRGB(180, 0, 255)
+	AllContent.CanvasSize = UDim2.new(0, 0, 0, #allEmotes * 44 + 8)
+	AllContent.Visible = false
+	AllContent.ZIndex = 221
+
+	for i, emote in ipairs(allEmotes) do
+		local btn = Instance.new("TextButton", AllContent)
+		btn.Size = UDim2.new(1, -8, 0, 38)
+		btn.Position = UDim2.new(0, 4, 0, (i - 1) * 44 + 4)
+		btn.BackgroundColor3 = Color3.fromRGB(55, 55, 75)
+		btn.Text = emote.name
+		btn.TextColor3 = Color3.new(1, 1, 1)
+		btn.Font = Enum.Font.GothamBold
+		btn.TextSize = 13
+		btn.ZIndex = 222
+		Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+
+		btn.MouseButton1Click:Connect(function()
+			sendEmote(emote.command)
+		end)
+	end
+
+	local DeleteBtn = Instance.new("TextButton", EmoteFrame)
+	DeleteBtn.Size = UDim2.new(1, -20, 0, 30)
+	DeleteBtn.Position = UDim2.new(0, 10, 1, -68)
+	DeleteBtn.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+	DeleteBtn.Text = "🗑️ Delete: Выкл"
+	DeleteBtn.TextColor3 = Color3.new(1, 1, 1)
+	DeleteBtn.Font = Enum.Font.GothamBold
+	DeleteBtn.TextSize = 13
+	DeleteBtn.ZIndex = 221
+	Instance.new("UICorner", DeleteBtn).CornerRadius = UDim.new(0, 6)
+
+	DeleteBtn.MouseButton1Click:Connect(function()
+		deleteModeActive = not deleteModeActive
+		if deleteModeActive then
+			DeleteBtn.Text = "🗑️ Delete: Вкл (нажми слот)"
+			DeleteBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 0)
+		else
+			DeleteBtn.Text = "🗑️ Delete: Выкл"
+			DeleteBtn.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+		end
+	end)
+
+	SlotsTab.MouseButton1Click:Connect(function()
+		SlotsTab.BackgroundColor3 = Color3.fromRGB(180, 0, 255)
+		AllTab.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
+		SlotsContent.Visible = true
+		AllContent.Visible = false
+	end)
+
+	AllTab.MouseButton1Click:Connect(function()
+		AllTab.BackgroundColor3 = Color3.fromRGB(180, 0, 255)
+		SlotsTab.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
+		AllContent.Visible = true
+		SlotsContent.Visible = false
+	end)
+
+	EmoteBtn.MouseButton1Click:Connect(function()
+		if wasEmoteBtnDragged() then return end
+		EmoteFrame.Visible = not EmoteFrame.Visible
+		if not EmoteFrame.Visible then closeEmotePicker() end
+	end)
+
+	CloseEmoteBtn.MouseButton1Click:Connect(function()
+		EmoteFrame.Visible = false
+		closeEmotePicker()
+	end)
+
+	cleanupEmoteGuiFn = function()
+		closeEmotePicker()
+		pcall(function() EmoteFrame:Destroy() end)
+		pcall(function() EmoteBtn:Destroy() end)
+	end
+
+	makeToggleRow("🎭 Меню эмоций", 21, false, function(state)
+		EmoteBtn.Visible = state
+		if not state then
+			EmoteFrame.Visible = false
+			closeEmotePicker()
+		end
+	end)
+
+	-- === ПОСТОЯННАЯ ПОДДЕРЖКА (без Anti-Kill) ===
+	RunService.Heartbeat:Connect(function()
+		if holdGrav and gravVal and workspace.Gravity ~= gravVal then
+			workspace.Gravity = gravVal
+		end
+
+		if not player.Character then return end
+		local hum = player.Character:FindFirstChildOfClass("Humanoid")
+		if not hum then return end
+
+		if antiJumpOn then
+			hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+			hum.JumpPower = 0
+			hum.JumpHeight = 0
+		else
+			if hum.WalkSpeed ~= speedValue then hum.WalkSpeed = speedValue end
+			if hum.UseJumpPower ~= true then hum.UseJumpPower = true end
+			if hum.JumpPower ~= jumpPowerValue then hum.JumpPower = jumpPowerValue end
+		end
+
+		if fakeHeadlessOn then
+			local head = player.Character:FindFirstChild("Head")
+			if head and head.Transparency ~= 1 then
+				head.Transparency = 1
+			end
+		end
+	end)
+
+	-- === АВТО-ВОССТАНОВЛЕНИЕ ПОСЛЕ СМЕРТИ ===
+	player.CharacterAdded:Connect(function()
+		task.wait(0.8)
+		if not player.Character then return end
+
+		table.clear(noclipSavedCollide)
+		if flyOn then
+			task.wait(0.2)
+			startFly()
+		else
+			cleanFlyObjects()
+		end
+
+		if noclipOn then applyNoclip() end
+		if wallHopOn then
+			task.wait(0.4)
+			startWallHop()
+		end
+		if antiJumpOn then
+			task.wait(0.4)
+			enableAntiJump()
+		end
+		if fakeHeadlessOn then
+			task.wait(0.2)
+			enableFakeHeadless()
+		end
+		if espOn then
+			clearESP()
+			task.wait(0.4)
+			for _, plr in ipairs(Players:GetPlayers()) do
+				if plr ~= player and plr.Character then createESP(plr) end
+			end
+		end
+		if fullbrightOn then toggleFullbright(true) end
+	end)
+
+	Players.PlayerAdded:Connect(function(plr)
+		if espOn and plr ~= player then
+			plr.CharacterAdded:Connect(function()
+				task.wait(0.4)
+				if espOn then createESP(plr) end
+			end)
+		end
+	end)
+
+	Players.PlayerRemoving:Connect(function(plr)
+		if espObjects[plr] then
+			pcall(function() espObjects[plr]:Destroy() end)
+			espObjects[plr] = nil
+		end
+	end)
+
+	-- === АИМБОТ RENDERSTEPPED ===
 	local function partOf(p)
 		if not p or not p.Character then return nil end
 		local h = p.Character:FindFirstChildOfClass("Humanoid")
@@ -764,6 +2194,8 @@ safeRun(function()
 		end
 		if pt then cam.CFrame = CFrame.new(cam.CFrame.Position, pt.Position) end
 	end)
+
+	syncScriptCanvas()
 end)
 
 -- ==================== ВКЛАДКА 2: ДОМ ====================
@@ -791,7 +2223,7 @@ safeRun(function()
 	saveCodeInp.Size = UDim2.new(0.55, -4, 0, 28); saveCodeInp.Position = UDim2.new(0.45, 4, 0, 30)
 	saveCodeInp.BackgroundColor3 = Color3.fromRGB(35, 38, 54); saveCodeInp.PlaceholderText = "Код или loadstring(...)"
 	saveCodeInp.PlaceholderColor3 = Color3.fromRGB(135, 145, 180); saveCodeInp.Text = ""
-	saveCodeInp.TextColor3 = Color3.new(1, 1, 1); saveNameInp.Font = Enum.Font.Gotham; saveCodeInp.TextSize = 12; saveCodeInp.ClearTextOnFocus = false; saveCodeInp.ZIndex = 58
+	saveCodeInp.TextColor3 = Color3.new(1, 1, 1); saveCodeInp.Font = Enum.Font.Gotham; saveCodeInp.TextSize = 12; saveCodeInp.ClearTextOnFocus = false; saveCodeInp.ZIndex = 58
 	Instance.new("UICorner", saveCodeInp).CornerRadius = UDim.new(0, 7)
 
 	homeDBtn.MouseButton1Click:Connect(function()
@@ -1082,7 +2514,7 @@ safeRun(function()
 	end)
 end)
 
--- ==================== ВКЛАДКА 4: ПОИСК (ПОСТРАНИЧНАЯ ПОДГРУЗКА ПОСЛЕ 12 ШТУК) ====================
+-- ==================== ВКЛАДКА 4: ПОИСК ====================
 safeRun(function()
 	local SEARCH_MAX_RESULTS = 50
 	local currentPage = 1
