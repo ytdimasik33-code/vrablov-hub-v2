@@ -1,4 +1,4 @@
-4-- Vrablov Hub V2 | Выбор игроков + хитбоксы сзади на 4 studs + 10 языков [Родной (На текущем языке)]
+-- Vrablov Hub V2 | 10 языков [Родной (На текущем языке)] + автосохранение языка + функции планшет-версии (без Anti-Kill, фикс Noclip, гравитация)
 local FULL_HUB_LUA_CODE = [==[
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -33,11 +33,6 @@ end
 if _G.VrablovAimConn then
 	pcall(function() _G.VrablovAimConn:Disconnect() end)
 	_G.VrablovAimConn = nil
-end
-
-if _G.VrablovFollowHitboxConn then
-	pcall(function() _G.VrablovFollowHitboxConn:Disconnect() end)
-	_G.VrablovFollowHitboxConn = nil
 end
 
 local function copyToClipboardSafe(txt)
@@ -172,8 +167,6 @@ local TRANSLATIONS = {
 		holdOn = "🔒 Hold: ON",
 		aimOff = "🎯 Aimbot [ OFF ]",
 		aimOn = "🎯 Aimbot [ ON ]",
-		followHitbox = "🧲 Hitboxes Behind (4 studs)",
-		followSelectBtn = "👥 Pick Players",
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Infinite Jump",
@@ -230,8 +223,6 @@ local TRANSLATIONS = {
 		holdOn = "🔒 Держать: Вкл",
 		aimOff = "🎯 Аимбот [ OFF ]",
 		aimOn = "🎯 Аимбот [ ON ]",
-		followHitbox = "🧲 Хитбоксы сзади (4 studs)",
-		followSelectBtn = "👥 Выбор игроков",
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Infinite Jump",
@@ -288,8 +279,6 @@ local TRANSLATIONS = {
 		holdOn = "🔒 固定: オン",
 		aimOff = "🎯 エイムボット [ OFF ]",
 		aimOn = "🎯 エイムボット [ ON ]",
-		followHitbox = "🧲 背後ヒットボックス (4 studs)",
-		followSelectBtn = "👥 プレイヤー選択",
 		noclip = "🚫 通り抜け (Noclip)",
 		fly = "✈ 飛行 (Fly)",
 		infJump = "🦘 無限ジャンプ",
@@ -346,8 +335,6 @@ local TRANSLATIONS = {
 		holdOn = "🔒 Fijar: ON",
 		aimOff = "🎯 Aimbot [ OFF ]",
 		aimOn = "🎯 Aimbot [ ON ]",
-		followHitbox = "🧲 Hitboxes Atrás (4 studs)",
-		followSelectBtn = "👥 Elegir Jugadores",
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Salto Infinito",
@@ -404,8 +391,6 @@ local TRANSLATIONS = {
 		holdOn = "🔒 Fixer : ON",
 		aimOff = "🎯 Aimbot [ OFF ]",
 		aimOn = "🎯 Aimbot [ ON ]",
-		followHitbox = "🧲 Hitboxes Derrière (4 studs)",
-		followSelectBtn = "👥 Choisir Joueurs",
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Saut Infini",
@@ -462,8 +447,6 @@ local TRANSLATIONS = {
 		holdOn = "🔒 Halten: AN",
 		aimOff = "🎯 Aimbot [ OFF ]",
 		aimOn = "🎯 Aimbot [ ON ]",
-		followHitbox = "🧲 Hitboxes Hinten (4 studs)",
-		followSelectBtn = "👥 Spieler Wählen",
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Unendlich Sprung",
@@ -520,8 +503,6 @@ local TRANSLATIONS = {
 		holdOn = "🔒 锁定重力: 开",
 		aimOff = "🎯 自瞄 [ OFF ]",
 		aimOn = "🎯 自瞄 [ ON ]",
-		followHitbox = "🧲 身后碰撞箱 (4 studs)",
-		followSelectBtn = "👥 选择玩家",
 		noclip = "🚫 穿墙 (Noclip)",
 		fly = "✈ 飞行 (Fly)",
 		infJump = "🦘 无限跳跃",
@@ -578,8 +559,6 @@ local TRANSLATIONS = {
 		holdOn = "🔒 중력 고정: 켬",
 		aimOff = "🎯 에임봇 [ OFF ]",
 		aimOn = "🎯 에임봇 [ ON ]",
-		followHitbox = "🧲 뒤쪽 히트박스 (4 studs)",
-		followSelectBtn = "👥 플레이어 선택",
 		noclip = "🚫 노클립",
 		fly = "✈ 비행 (Fly)",
 		infJump = "🦘 무한 점프",
@@ -636,8 +615,6 @@ local TRANSLATIONS = {
 		holdOn = "🔒 Fixar: ON",
 		aimOff = "🎯 Aimbot [ OFF ]",
 		aimOn = "🎯 Aimbot [ ON ]",
-		followHitbox = "🧲 Hitboxes Atrás (4 studs)",
-		followSelectBtn = "👥 Escolher Jogadores",
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Pulo Infinito",
@@ -694,8 +671,6 @@ local TRANSLATIONS = {
 		holdOn = "🔒 تثبيت: تشغيل",
 		aimOff = "🎯 Aimbot [ OFF ]",
 		aimOn = "🎯 Aimbot [ ON ]",
-		followHitbox = "🧲 هيتبوكس للخلف (4 studs)",
-		followSelectBtn = "👥 اختيار اللاعبين",
 		noclip = "🚫 اختراق (Noclip)",
 		fly = "✈ طيران (Fly)",
 		infJump = "🦘 قفز لانهائي",
@@ -992,9 +967,6 @@ local fakeHeadlessOn = false
 local wallHopOn = false
 local espOn = false
 local fullbrightOn = false
-local hitboxFollowOn = false
-local HITBOX_FOLLOW_STUDS = 4
-local selectedHitboxPlayers = {} -- [Player] = true
 local speedValue = 16
 local flySpeedValue = 50
 local teleportStuds = 2
@@ -1102,8 +1074,6 @@ local stopFlyFn, stopWallHopFn, clearESPFn, toggleFullbrightFn, cleanupEmoteGuiF
 
 local function cleanupHub()
 	aimOn = false
-	hitboxFollowOn = false
-	table.clear(selectedHitboxPlayers)
 	holdGrav = false
 	gravVal = nil
 	noclipOn = false
@@ -1127,10 +1097,6 @@ local function cleanupHub()
 	if _G.VrablovAimConn then
 		pcall(function() _G.VrablovAimConn:Disconnect() end)
 		_G.VrablovAimConn = nil
-	end
-	if _G.VrablovFollowHitboxConn then
-		pcall(function() _G.VrablovFollowHitboxConn:Disconnect() end)
-		_G.VrablovFollowHitboxConn = nil
 	end
 	pcall(function() ScreenGui:Destroy() end)
 end
@@ -1296,7 +1262,7 @@ safeRun(function()
 	Scroll.BackgroundTransparency = 1
 	Scroll.BorderSizePixel = 0
 	Scroll.ScrollBarThickness = 5
-	Scroll.CanvasSize = UDim2.new(0, 0, 0, 1860)
+	Scroll.CanvasSize = UDim2.new(0, 0, 0, 1750)
 	Scroll.ZIndex = 57
 	Scroll.Parent = pageScript
 
@@ -1772,174 +1738,6 @@ safeRun(function()
 	Players.PlayerRemoving:Connect(function(p) if selPlr == p then selPlr = nil; mode = mode or "Closest" end; if drop.Visible then fillPlrs() end end)
 	fillPlrs()
 
-	-- === 🧲 ВЫБОР ИГРОКОВ + ХИТБОКСЫ ПЕРСОНАЖА СЗАДИ НА 4 STUDS ===
-	local hbRow = Instance.new("Frame", Scroll)
-	hbRow.Size = UDim2.new(1, -6, 0, 36)
-	hbRow.LayoutOrder = 4
-	hbRow.BackgroundTransparency = 1
-	hbRow.ZIndex = 58
-
-	local hbToggleBtn = Instance.new("TextButton", hbRow)
-	hbToggleBtn.Size = UDim2.new(1, -118, 1, 0)
-	hbToggleBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
-	hbToggleBtn.TextColor3 = Color3.fromRGB(220, 220, 220)
-	hbToggleBtn.Font = Enum.Font.GothamBold
-	hbToggleBtn.TextSize = 12
-	hbToggleBtn.TextTruncate = Enum.TextTruncate.AtEnd
-	hbToggleBtn.ZIndex = 59
-	Instance.new("UICorner", hbToggleBtn).CornerRadius = UDim.new(0, 8)
-
-	local hbPickBtn = Instance.new("TextButton", hbRow)
-	hbPickBtn.Size = UDim2.new(0, 112, 1, 0)
-	hbPickBtn.Position = UDim2.new(1, -112, 0, 0)
-	hbPickBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 65)
-	hbPickBtn.TextColor3 = Color3.fromRGB(0, 200, 255)
-	hbPickBtn.Font = Enum.Font.GothamBold
-	hbPickBtn.TextSize = 11
-	hbPickBtn.TextTruncate = Enum.TextTruncate.AtEnd
-	hbPickBtn.ZIndex = 59
-	Instance.new("UICorner", hbPickBtn).CornerRadius = UDim.new(0, 8)
-
-	local hbDrop = Instance.new("Frame", Scroll)
-	hbDrop.Size = UDim2.new(1, -6, 0, 122)
-	hbDrop.LayoutOrder = 5
-	hbDrop.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
-	hbDrop.Visible = false
-	hbDrop.ZIndex = 58
-	Instance.new("UICorner", hbDrop).CornerRadius = UDim.new(0, 8)
-
-	local hbScroll = Instance.new("ScrollingFrame", hbDrop)
-	hbScroll.Size = UDim2.new(1, -12, 1, -12)
-	hbScroll.Position = UDim2.new(0, 6, 0, 6)
-	hbScroll.BackgroundColor3 = Color3.fromRGB(22, 22, 32)
-	hbScroll.BorderSizePixel = 0
-	hbScroll.ScrollBarThickness = 4
-	hbScroll.ZIndex = 59
-	Instance.new("UICorner", hbScroll).CornerRadius = UDim.new(0, 6)
-	Instance.new("UIListLayout", hbScroll).SortOrder = Enum.SortOrder.LayoutOrder
-
-	local hbPlayerBtns = {}
-
-	local function paintHitboxToggle()
-		local base = tr("followHitbox")
-		if hitboxFollowOn then
-			hbToggleBtn.Text = base .. " [ ON ]"
-			hbToggleBtn.TextColor3 = Color3.fromRGB(0, 255, 130)
-			hbToggleBtn.BackgroundColor3 = Color3.fromRGB(30, 50, 45)
-		else
-			hbToggleBtn.Text = base .. " [ OFF ]"
-			hbToggleBtn.TextColor3 = Color3.fromRGB(220, 220, 220)
-			hbToggleBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
-		end
-		hbPickBtn.Text = tr("followSelectBtn")
-		for plr, b in pairs(hbPlayerBtns) do
-			if b.Parent then
-				local picked = selectedHitboxPlayers[plr] == true
-				b.Text = picked and ("✓ " .. plr.Name) or plr.Name
-				b.BackgroundColor3 = picked and Color3.fromRGB(30, 75, 50) or Color3.fromRGB(45, 45, 62)
-				b.TextColor3 = picked and Color3.fromRGB(0, 255, 130) or Color3.fromRGB(220, 220, 220)
-			end
-		end
-	end
-
-	local function rebuildHitboxPlayersList()
-		for _, c in ipairs(hbScroll:GetChildren()) do
-			if c:IsA("TextButton") then c:Destroy() end
-		end
-		hbPlayerBtns = {}
-		local count = 0
-		for _, p in ipairs(Players:GetPlayers()) do
-			if p ~= player then
-				count = count + 1
-				local b = Instance.new("TextButton", hbScroll)
-				b.Size = UDim2.new(1, -4, 0, 22)
-				b.LayoutOrder = count
-				b.Font = Enum.Font.GothamBold
-				b.TextSize = 12
-				b.ZIndex = 60
-				Instance.new("UICorner", b).CornerRadius = UDim.new(0, 5)
-				hbPlayerBtns[p] = b
-
-				b.MouseButton1Click:Connect(function()
-					if selectedHitboxPlayers[p] then
-						selectedHitboxPlayers[p] = nil
-					else
-						selectedHitboxPlayers[p] = true
-					end
-					paintHitboxToggle()
-				end)
-			end
-		end
-		hbScroll.CanvasSize = UDim2.new(0, 0, 0, count * 24 + 4)
-		paintHitboxToggle()
-	end
-
-	table.insert(langRefreshCallbacks, paintHitboxToggle)
-	paintHitboxToggle()
-	rebuildHitboxPlayersList()
-
-	hbToggleBtn.MouseButton1Click:Connect(function()
-		hitboxFollowOn = not hitboxFollowOn
-		paintHitboxToggle()
-	end)
-
-	hbPickBtn.MouseButton1Click:Connect(function()
-		hbDrop.Visible = not hbDrop.Visible
-		if hbDrop.Visible then
-			rebuildHitboxPlayersList()
-		end
-		syncScriptCanvas()
-	end)
-
-	Players.PlayerAdded:Connect(function()
-		if hbDrop.Visible then rebuildHitboxPlayersList() end
-	end)
-
-	Players.PlayerRemoving:Connect(function(p)
-		selectedHitboxPlayers[p] = nil
-		if hbDrop.Visible then rebuildHitboxPlayersList() end
-	end)
-
-	local function alignCharacterHitboxBehind(targetPlr)
-		if not targetPlr or not targetPlr.Character then return end
-		local char = targetPlr.Character
-		local hum = char:FindFirstChildOfClass("Humanoid")
-		local hrp = char:FindFirstChild("HumanoidRootPart")
-		if not hum or hum.Health <= 0 or not hrp or not hrp:IsA("BasePart") then return end
-
-		-- Точка строго сзади игрока на 4 стада по его текущему направлению
-		local exactBehindCF = hrp.CFrame * CFrame.new(0, 0, HITBOX_FOLLOW_STUDS)
-		local rootOffset = hrp.CFrame:ToObjectSpace(exactBehindCF)
-
-		pcall(function()
-			hrp.AssemblyLinearVelocity = Vector3.zero
-			hrp.AssemblyAngularVelocity = Vector3.zero
-			hrp.CFrame = exactBehindCF
-		end)
-
-		for _, part in ipairs(char:GetDescendants()) do
-			if part:IsA("BasePart") and part ~= hrp then
-				pcall(function()
-					local rel = hrp.CFrame:ToObjectSpace(part.CFrame)
-					part.AssemblyLinearVelocity = Vector3.zero
-					part.AssemblyAngularVelocity = Vector3.zero
-					part.CFrame = exactBehindCF * (rootOffset * rel)
-				end)
-			end
-		end
-	end
-
-	_G.VrablovFollowHitboxConn = RunService.RenderStepped:Connect(function()
-		if not hitboxFollowOn then return end
-		for plr, isSelected in pairs(selectedHitboxPlayers) do
-			if isSelected and plr and plr.Parent == Players then
-				alignCharacterHitboxBehind(plr)
-			elseif not (plr and plr.Parent == Players) then
-				selectedHitboxPlayers[plr] = nil
-			end
-		end
-	end)
-
 	miniBtn = Instance.new("TextButton", ScreenGui)
 	miniBtn.Size = UDim2.new(0, 44, 0, 44)
 	miniBtn.Position = UDim2.new(0.5, -22, 0.5, -22)
@@ -1961,14 +1759,14 @@ safeRun(function()
 	end)
 
 	local addMiniBtn = Instance.new("TextButton", Scroll)
-	addMiniBtn.Size = UDim2.new(1, -6, 0, 34); addMiniBtn.LayoutOrder = 6
+	addMiniBtn.Size = UDim2.new(1, -6, 0, 34); addMiniBtn.LayoutOrder = 4
 	addMiniBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 65); addMiniBtn.Text = tr("addMini")
 	addMiniBtn.TextColor3 = Color3.fromRGB(0, 200, 255); addMiniBtn.Font = Enum.Font.GothamBold; addMiniBtn.TextSize = 12
 	addMiniBtn.TextWrapped = true; addMiniBtn.ZIndex = 59
 	Instance.new("UICorner", addMiniBtn).CornerRadius = UDim.new(0, 8)
 
 	local pickHolder = Instance.new("Frame", Scroll)
-	pickHolder.Size = UDim2.new(1, -6, 0, 68); pickHolder.LayoutOrder = 7
+	pickHolder.Size = UDim2.new(1, -6, 0, 68); pickHolder.LayoutOrder = 5
 	pickHolder.BackgroundColor3 = Color3.fromRGB(28, 28, 38); pickHolder.Visible = false; pickHolder.ZIndex = 58
 	Instance.new("UICorner", pickHolder).CornerRadius = UDim.new(0, 8)
 
@@ -2011,14 +1809,12 @@ safeRun(function()
 
 	-- === 🛠 ПОЧИНИТЬ ДВИЖЕНИЕ ===
 	local fixMoveBtn = Instance.new("TextButton", Scroll)
-	fixMoveBtn.Size = UDim2.new(1, -6, 0, 34); fixMoveBtn.LayoutOrder = 8
+	fixMoveBtn.Size = UDim2.new(1, -6, 0, 34); fixMoveBtn.LayoutOrder = 6
 	fixMoveBtn.BackgroundColor3 = Color3.fromRGB(45, 95, 70); fixMoveBtn.Text = tr("fixMove")
 	fixMoveBtn.TextColor3 = Color3.new(1, 1, 1); fixMoveBtn.Font = Enum.Font.GothamBold; fixMoveBtn.TextSize = 12; fixMoveBtn.ZIndex = 59
 	Instance.new("UICorner", fixMoveBtn).CornerRadius = UDim.new(0, 8)
 	table.insert(langRefreshCallbacks, function() fixMoveBtn.Text = tr("fixMove") end)
 	fixMoveBtn.MouseButton1Click:Connect(function()
-		hitboxFollowOn = false
-		paintHitboxToggle()
 		local char = player.Character
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -2030,7 +1826,7 @@ safeRun(function()
 	end)
 
 	-- === NOCLIP ===
-	makeToggleRow("noclip", 9, false, function(state)
+	makeToggleRow("noclip", 7, false, function(state)
 		noclipOn = state
 		if state then applyNoclip() else removeNoclip() end
 	end)
@@ -2128,13 +1924,13 @@ safeRun(function()
 	end
 	stopFlyFn = stopFly
 
-	makeToggleRow("fly", 10, false, function(state)
+	makeToggleRow("fly", 8, false, function(state)
 		flyOn = state
 		if state then startFly() else stopFly() end
 	end)
 
 	-- === INFINITE JUMP & ANTI-JUMP ===
-	makeToggleRow("infJump", 11, false, function(state)
+	makeToggleRow("infJump", 9, false, function(state)
 		infJumpOn = state
 	end)
 
@@ -2167,7 +1963,7 @@ safeRun(function()
 		end
 	end
 
-	makeToggleRow("antiJump", 12, false, function(state)
+	makeToggleRow("antiJump", 10, false, function(state)
 		antiJumpOn = state
 		if state then enableAntiJump() else disableAntiJump() end
 	end)
@@ -2195,7 +1991,7 @@ safeRun(function()
 		end
 	end
 
-	makeToggleRow("fakeHead", 13, false, function(state)
+	makeToggleRow("fakeHead", 11, false, function(state)
 		fakeHeadlessOn = state
 		if state then enableFakeHeadless() else disableFakeHeadless() end
 	end)
@@ -2269,7 +2065,7 @@ safeRun(function()
 	end
 	stopWallHopFn = stopWallHop
 
-	makeToggleRow("wallhop", 14, false, function(state)
+	makeToggleRow("wallhop", 12, false, function(state)
 		wallHopOn = state
 		if state then startWallHop() else stopWallHop() end
 	end)
@@ -2299,7 +2095,7 @@ safeRun(function()
 	end
 	clearESPFn = clearESP
 
-	makeToggleRow("esp", 15, false, function(state)
+	makeToggleRow("esp", 13, false, function(state)
 		espOn = state
 		if state then
 			clearESP()
@@ -2327,13 +2123,13 @@ safeRun(function()
 	end
 	toggleFullbrightFn = toggleFullbright
 
-	makeToggleRow("fullbright", 16, false, function(state)
+	makeToggleRow("fullbright", 14, false, function(state)
 		fullbrightOn = state
 		toggleFullbright(state)
 	end)
 
 	-- === SPEED & FLY SPEED ===
-	makeNumberBoxRow("speedLbl", 16, 17, function(value)
+	makeNumberBoxRow("speedLbl", 16, 15, function(value)
 		speedValue = value
 		if player.Character then
 			local hum = player.Character:FindFirstChildOfClass("Humanoid")
@@ -2341,14 +2137,14 @@ safeRun(function()
 		end
 	end)
 
-	makeNumberBoxRow("flySpeedLbl", 50, 18, function(value)
+	makeNumberBoxRow("flySpeedLbl", 50, 16, function(value)
 		flySpeedValue = value
 	end)
 
 	-- === 🧬 МОРФ В ИГРОКА (+АНИМАЦИИ) ===
 	local morphHolder = Instance.new("Frame", Scroll)
 	morphHolder.Size = UDim2.new(1, -6, 0, 102)
-	morphHolder.LayoutOrder = 19
+	morphHolder.LayoutOrder = 17
 	morphHolder.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
 	morphHolder.ZIndex = 58
 	Instance.new("UICorner", morphHolder).CornerRadius = UDim.new(0, 8)
@@ -2564,7 +2360,7 @@ safeRun(function()
 	-- === 🌀 STUDS ДЛЯ ТЕЛЕПОРТА + ТЕЛЕПОРТ ВПЕРЁД ===
 	local tpHolder = Instance.new("Frame", Scroll)
 	tpHolder.Size = UDim2.new(1, -6, 0, 58)
-	tpHolder.LayoutOrder = 20
+	tpHolder.LayoutOrder = 18
 	tpHolder.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
 	tpHolder.ZIndex = 58
 	Instance.new("UICorner", tpHolder).CornerRadius = UDim.new(0, 8)
@@ -2606,7 +2402,7 @@ safeRun(function()
 
 	local tpBtn = Instance.new("TextButton", Scroll)
 	tpBtn.Size = UDim2.new(1, -6, 0, 36)
-	tpBtn.LayoutOrder = 21
+	tpBtn.LayoutOrder = 19
 	tpBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
 	tpBtn.Text = tr("tpBtn")
 	tpBtn.TextColor3 = Color3.fromRGB(0, 200, 255)
@@ -2626,7 +2422,7 @@ safeRun(function()
 	-- === 💥 ЛАГ (1 СЕК) ===
 	local lagBtn = Instance.new("TextButton", Scroll)
 	lagBtn.Size = UDim2.new(1, -6, 0, 36)
-	lagBtn.LayoutOrder = 22
+	lagBtn.LayoutOrder = 20
 	lagBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
 	lagBtn.Text = tr("lagBtn")
 	lagBtn.TextColor3 = Color3.fromRGB(180, 0, 255)
@@ -2999,7 +2795,7 @@ safeRun(function()
 		pcall(function() EmoteBtn:Destroy() end)
 	end
 
-	makeToggleRow("emoteToggle", 23, false, function(state)
+	makeToggleRow("emoteToggle", 21, false, function(state)
 		EmoteBtn.Visible = state
 		if not state then
 			EmoteFrame.Visible = false
