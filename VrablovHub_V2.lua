@@ -1,4 +1,4 @@
--- Vrablov Hub V2 | Выбор игроков + хитбоксы сзади на 4 studs + 10 языков [Родной (На текущем языке)]
+-- Vrablov Hub V2 | Выбор игроков + хитбоксы сзади на 4 studs + 10 языков (без антикилла и без автоперезаписи автозагрузки)
 local FULL_HUB_LUA_CODE = [==[
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -62,8 +62,6 @@ local function safeRun(fn)
 end
 
 local HOME_SAVE_FILE = "VrablovHub_HomeScripts.json"
-local AUTOEXEC_FLAG_FILE = "VrablovHub_AutoExecEnabled.txt"
-local AUTOEXEC_SCRIPT_PATH = "autoexec/VrablovHub_AutoExec.lua"
 local LANG_SAVE_FILE = "VrablovHub_Lang.txt"
 
 local function hasFileIO()
@@ -783,72 +781,12 @@ local function setLanguage(newCode)
 	end
 end
 
-local function getQueueTeleportFn()
-	if type(queue_on_teleport) == "function" then return queue_on_teleport end
-	if type(queueonteleport) == "function" then return queueonteleport end
-	if syn and type(syn.queue_on_teleport) == "function" then return syn.queue_on_teleport end
-	return nil
-end
-
 local function isAutoExecEnabled()
-	if not hasFileIO() then return true end
-	local ok, raw = pcall(function()
-		if not isfile(AUTOEXEC_FLAG_FILE) then return "true" end
-		return readfile(AUTOEXEC_FLAG_FILE)
-	end)
-	if not ok or type(raw) ~= "string" then return true end
-	return raw:gsub("%s+", ""):lower() ~= "false"
+	return false
 end
 
-local function syncAutoExec(enabled)
-	if hasFileIO() then
-		pcall(function()
-			writefile(AUTOEXEC_FLAG_FILE, enabled and "true" or "false")
-		end)
-		if enabled then
-			pcall(function()
-				if type(makefolder) == "function" and not (type(isfolder) == "function" and isfolder("autoexec")) then
-					pcall(makefolder, "autoexec")
-				end
-			end)
-			local bootCode = [[
-if not _G.__VrablovHubBooted then
-	_G.__VrablovHubBooted = true
-	task.spawn(function()
-		task.wait(1)
-		_G.__VrablovHubBooted = nil
-	end)
-	local ok, raw = pcall(function()
-		if isfile and readfile and isfile("VrablovHub_FullCode.lua") then
-			return readfile("VrablovHub_FullCode.lua")
-		end
-		return nil
-	end)
-	if ok and type(raw) == "string" and #raw > 0 and loadstring then
-		local fn = loadstring(raw)
-		if fn then pcall(fn) end
-	end
-end
-]]
-			pcall(function()
-				writefile("VrablovHub_FullCode.lua", _G.__VrablovFullLuaCode or "")
-				writefile(AUTOEXEC_SCRIPT_PATH, bootCode)
-			end)
-		else
-			pcall(function()
-				if type(delfile) == "function" and isfile(AUTOEXEC_SCRIPT_PATH) then
-					delfile(AUTOEXEC_SCRIPT_PATH)
-				end
-			end)
-		end
-	end
-
-	local qFn = getQueueTeleportFn()
-	if enabled and qFn and type(_G.__VrablovFullLuaCode) == "string" and #_G.__VrablovFullLuaCode > 0 then
-		pcall(function()
-			qFn(_G.__VrablovFullLuaCode)
-		end)
-	end
+local function syncAutoExec(_enabled)
+	-- Отключено, чтобы не перезаписывать автозагрузку старыми файлами
 end
 
 local function saveHomeToDisk(tbl)
@@ -1907,7 +1845,6 @@ safeRun(function()
 		local hrp = char:FindFirstChild("HumanoidRootPart")
 		if not hum or hum.Health <= 0 or not hrp or not hrp:IsA("BasePart") then return end
 
-		-- Точка строго сзади игрока на 4 стада по его текущему направлению
 		local exactBehindCF = hrp.CFrame * CFrame.new(0, 0, HITBOX_FOLLOW_STUDS)
 		local rootOffset = hrp.CFrame:ToObjectSpace(exactBehindCF)
 
@@ -3819,7 +3756,7 @@ safeRun(function()
 		end
 	end)
 
-	local autoExecState = isAutoExecEnabled()
+	local autoExecState = false
 	local autoExecBtn = Instance.new("TextButton", setScroll)
 	autoExecBtn.Name = "AutoExecToggleBtn"
 	autoExecBtn.Size = UDim2.new(1, -6, 0, 36); autoExecBtn.LayoutOrder = 7
@@ -3833,7 +3770,6 @@ safeRun(function()
 		autoExecBtn.BackgroundColor3 = autoExecState and Color3.fromRGB(0, 155, 110) or Color3.fromRGB(65, 68, 92)
 	end
 	refreshAutoExecBtn()
-	syncAutoExec(autoExecState)
 
 	table.insert(langRefreshCallbacks, function()
 		copyFullLuaBtn.Text = tr("copyLua")
