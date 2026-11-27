@@ -1,4 +1,4 @@
--- Vrablov Hub V2 | Объединённая версия (V2 + функции планшет-версии без Anti-Kill, фикс Noclip и гравитация)
+-- Vrablov Hub V2 | Выбор языка [Родной (На текущем языке)] + автосохранение языка + функции планшет-версии (без Anti-Kill, фикс Noclip, гравитация)
 local FULL_HUB_LUA_CODE = [==[
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -59,9 +59,234 @@ end
 local HOME_SAVE_FILE = "VrablovHub_HomeScripts.json"
 local AUTOEXEC_FLAG_FILE = "VrablovHub_AutoExecEnabled.txt"
 local AUTOEXEC_SCRIPT_PATH = "autoexec/VrablovHub_AutoExec.lua"
+local LANG_SAVE_FILE = "VrablovHub_Lang.txt"
 
 local function hasFileIO()
 	return type(writefile) == "function" and type(readfile) == "function" and type(isfile) == "function"
+end
+
+-- ===== ЯЗЫКИ: [На самом языке] ([На выбранном языке]) =====
+local LANGUAGES = {
+	{ code = "en", native = "English", labelIn = { en = "English", ru = "Английский", ja = "英語" } },
+	{ code = "ru", native = "Русский", labelIn = { en = "Russian", ru = "Русский", ja = "ロシア語" } },
+	{ code = "ja", native = "日本語",  labelIn = { en = "Japanese", ru = "Японский", ja = "日本語" } },
+}
+
+local TRANSLATIONS = {
+	en = {
+		hubTitle = "  Vrablov Hub V2",
+		langSection = "🌐 Language",
+		langChanged = "Language switched to: ",
+		gravTitle = "🌀 Gravity",
+		gravLbl = "Gravity:",
+		autoJumpLbl = "Auto Jump:",
+		customJumpLbl = "Custom Jump:",
+		applyBtn = "Apply",
+		lowGrav = "Low",
+		normGrav = "Normal",
+		highGrav = "High",
+		resetGrav = "Reset",
+		holdOff = "🔒 Hold: OFF",
+		holdOn = "🔒 Hold: ON",
+		aimOff = "🎯 Aimbot [ OFF ]",
+		aimOn = "🎯 Aimbot [ ON ]",
+		noclip = "🚫 Noclip",
+		fly = "✈ Fly",
+		infJump = "🦘 Infinite Jump",
+		antiJump = "🚫 Anti-Jump",
+		fakeHead = "🎭 Fake Headless",
+		wallhop = "🧗 Auto Wallhop",
+		esp = "👁 ESP",
+		fullbright = "💡 Fullbright",
+		speedLbl = "⚡ Player Speed",
+		flySpeedLbl = "✈ Fly Speed",
+		morphTitle = "🧬 Player Morph (+animations)",
+		morphPh = "Username or User ID...",
+		tpHolderLbl = "🌀 Teleport Studs (1 stud = 1m)",
+		tpBtn = "🌀 Teleport Forward",
+		lagBtn = "💥 Lag (1 sec)",
+		emoteToggle = "🎭 Emotes Menu",
+		fixMove = "🛠 Fix Character Movement",
+		addMini = "➕ Add Mini Button",
+		pickMiniHint = "Choose function for mini button",
+		pickAim = "🎯 Aimbot",
+		pickGrav = "🔒 Hold Gravity",
+		homeTitle = "🏠 Home — Saved Scripts",
+		homeSaveBtn = "+ Save to Home",
+		homeNamePh = "Name...",
+		homeCodePh = "Code or loadstring(...)",
+		codeTitle = ">_ Code / Large Lua Scripts",
+		codeExec = "▶ Run",
+		codeClear = "🗑 Clear",
+		searchTitle = "🔍 Search (scriptblox.com)",
+		searchBtn = "Search",
+		searchPh = "Game or script name...",
+		srvReady = "Server ready • PlaceId: ",
+		copyLua = "📋 Copy Lua Code",
+		copiedLua = "✓ Lua Code Copied",
+		autoExecOn = "🚀 Auto-Exec All Games: ON",
+		autoExecOff = "🚀 Auto-Exec All Games: OFF",
+		srvHop = "⚡ Server Hop",
+		regionPrefix = "🌍 Region: ",
+	},
+	ru = {
+		hubTitle = "  Vrablov Hub V2",
+		langSection = "🌐 Язык",
+		langChanged = "Язык изменён на: ",
+		gravTitle = "🌀 Гравитация",
+		gravLbl = "Гравитация:",
+		autoJumpLbl = "Авто-прыжок:",
+		customJumpLbl = "Свой прыжок:",
+		applyBtn = "Применить",
+		lowGrav = "Низкая",
+		normGrav = "Норм",
+		highGrav = "Высокая",
+		resetGrav = "Сброс",
+		holdOff = "🔒 Держать: Выкл",
+		holdOn = "🔒 Держать: Вкл",
+		aimOff = "🎯 Аимбот [ OFF ]",
+		aimOn = "🎯 Аимбот [ ON ]",
+		noclip = "🚫 Noclip",
+		fly = "✈ Fly",
+		infJump = "🦘 Infinite Jump",
+		antiJump = "🚫 Anti-Jump",
+		fakeHead = "🎭 Fake Headless",
+		wallhop = "🧗 Auto Wallhop",
+		esp = "👁 ESP",
+		fullbright = "💡 Fullbright",
+		speedLbl = "⚡ Speed игрока",
+		flySpeedLbl = "✈ Fly Speed",
+		morphTitle = "🧬 Морф в игрока (+анимации)",
+		morphPh = "Ник или User ID...",
+		tpHolderLbl = "🌀 Studs для телепорта (1 stud = 1 метр)",
+		tpBtn = "🌀 Телепорт вперёд",
+		lagBtn = "💥 Лаг (1 сек)",
+		emoteToggle = "🎭 Меню эмоций",
+		fixMove = "🛠 Починить движение персонажа",
+		addMini = "➕ Добавить маленькую кнопку",
+		pickMiniHint = "Выберите функцию, которую хотите сделать маленькой кнопкой",
+		pickAim = "🎯 Аимбот",
+		pickGrav = "🔒 Держать гравитацию",
+		homeTitle = "🏠 Дом — Сохранённые скрипты",
+		homeSaveBtn = "+ Сохранить в Дом",
+		homeNamePh = "Название...",
+		homeCodePh = "Код или loadstring(...)",
+		codeTitle = ">_ Ввод локодов / крупных Lua-скриптов",
+		codeExec = "▶ Загрузить",
+		codeClear = "🗑 Очистить",
+		searchTitle = "🔍 Поиск (scriptblox.com)",
+		searchBtn = "Найти",
+		searchPh = "Введите название игры или скрипта...",
+		srvReady = "Сервер готов • PlaceId: ",
+		copyLua = "📋 Копировать Lua-код",
+		copiedLua = "✓ Lua-код скопирован",
+		autoExecOn = "🚀 Автозагрузка во всех играх: Вкл",
+		autoExecOff = "🚀 Автозагрузка во всех играх: Выкл",
+		srvHop = "⚡ Server Hop",
+		regionPrefix = "🌍 Реджон: ",
+	},
+	ja = {
+		hubTitle = "  Vrablov Hub V2",
+		langSection = "🌐 言語",
+		langChanged = "言語を変更しました: ",
+		gravTitle = "🌀 重力",
+		gravLbl = "重力:",
+		autoJumpLbl = "自動ジャンプ:",
+		customJumpLbl = "カスタムジャンプ:",
+		applyBtn = "適用",
+		lowGrav = "低い",
+		normGrav = "標準",
+		highGrav = "高い",
+		resetGrav = "リセット",
+		holdOff = "🔒 固定: オフ",
+		holdOn = "🔒 固定: オン",
+		aimOff = "🎯 エイムボット [ OFF ]",
+		aimOn = "🎯 エイムボット [ ON ]",
+		noclip = "🚫 通り抜け (Noclip)",
+		fly = "✈ 飛行 (Fly)",
+		infJump = "🦘 無限ジャンプ",
+		antiJump = "🚫 ジャンプ無効",
+		fakeHead = "🎭 フェイクヘッドレス",
+		wallhop = "🧗 オートウォールホップ",
+		esp = "👁 ESP",
+		fullbright = "💡 フルブライト",
+		speedLbl = "⚡ 移動速度",
+		flySpeedLbl = "✈ 飛行速度",
+		morphTitle = "🧬 プレイヤー変身 (+アニメーション)",
+		morphPh = "ユーザー名またはID...",
+		tpHolderLbl = "🌀 テレポート距離 (Studs)",
+		tpBtn = "🌀 前方へテレポート",
+		lagBtn = "💥 ラグ (1秒)",
+		emoteToggle = "🎭 エモートメニュー",
+		fixMove = "🛠 キャラクター移動を修復",
+		addMini = "➕ ミニボタンを追加",
+		pickMiniHint = "ミニボタンにする機能を選択",
+		pickAim = "🎯 エイムボット",
+		pickGrav = "🔒 重力を固定",
+		homeTitle = "🏠 ホーム — 保存済みスクリプト",
+		homeSaveBtn = "+ ホームに保存",
+		homeNamePh = "名前...",
+		homeCodePh = "コードまたは loadstring(...)",
+		codeTitle = ">_ Luaスクリプトエディタ",
+		codeExec = "▶ 実行",
+		codeClear = "🗑 クリア",
+		searchTitle = "🔍 検索 (scriptblox.com)",
+		searchBtn = "検索",
+		searchPh = "ゲーム名またはスクリプト名...",
+		srvReady = "サーバー準備完了 • PlaceId: ",
+		copyLua = "📋 Luaコードをコピー",
+		copiedLua = "✓ コピー完了",
+		autoExecOn = "🚀 全ゲーム自動実行: オン",
+		autoExecOff = "🚀 全ゲーム自動実行: オフ",
+		srvHop = "⚡ サーバー移動",
+		regionPrefix = "🌍 リージョン: ",
+	},
+}
+
+local function loadSavedLang()
+	if hasFileIO() then
+		local ok, raw = pcall(function()
+			if isfile(LANG_SAVE_FILE) then return readfile(LANG_SAVE_FILE) end
+			return nil
+		end)
+		if ok and type(raw) == "string" then
+			local code = raw:gsub("%s+", ""):lower()
+			if TRANSLATIONS[code] then
+				return code
+			end
+		end
+	end
+	return "en" -- По умолчанию выбран английский
+end
+
+local function saveLangToDisk(code)
+	if hasFileIO() then
+		pcall(function()
+			writefile(LANG_SAVE_FILE, tostring(code))
+		end)
+	end
+end
+
+local currentLang = loadSavedLang()
+local langRefreshCallbacks = {}
+
+local function tr(key)
+	local dict = TRANSLATIONS[currentLang] or TRANSLATIONS.en
+	return dict[key] or TRANSLATIONS.en[key] or key
+end
+
+local function formatLanguageOption(langEntry, activeCode)
+	local localizedName = (langEntry.labelIn and langEntry.labelIn[activeCode]) or langEntry.native
+	return string.format("%s (%s)", langEntry.native, localizedName)
+end
+
+local function setLanguage(newCode)
+	if not TRANSLATIONS[newCode] then return end
+	currentLang = newCode
+	saveLangToDisk(newCode)
+	for _, fn in ipairs(langRefreshCallbacks) do
+		pcall(fn)
+	end
 end
 
 local function getQueueTeleportFn()
@@ -245,7 +470,7 @@ Title.Name = "Title"
 Title.Size = UDim2.new(1, -44, 0, 38)
 Title.Position = UDim2.new(0, 0, 0, 0)
 Title.BackgroundColor3 = Color3.fromRGB(30, 30, 42)
-Title.Text = "  Vrablov Hub V2"
+Title.Text = tr("hubTitle")
 Title.TextColor3 = Color3.fromRGB(0, 200, 255)
 Title.TextSize = 17
 Title.Font = Enum.Font.GothamBold
@@ -256,7 +481,10 @@ Title.Parent = Frame
 Instance.new("UICorner", Title).CornerRadius = UDim.new(0, 12)
 makeMovable(Frame, Title)
 
--- Общие состояния функций
+table.insert(langRefreshCallbacks, function()
+	Title.Text = tr("hubTitle")
+end)
+
 local holdGrav, gravVal = false, nil
 local gHold, gInp, gJumpInp, gJumpInfo
 local jumpPowerValue = 50
@@ -292,7 +520,7 @@ local function updateJumpInfo(gravity)
 		gJumpInfo.Text = "0"
 		gJumpInfo.TextColor3 = Color3.fromRGB(255, 255, 0)
 	else
-		gJumpInfo.Text = "Ошибка"
+		gJumpInfo.Text = "ERR"
 		gJumpInfo.TextColor3 = Color3.fromRGB(255, 80, 80)
 	end
 end
@@ -327,7 +555,7 @@ local function setHoldGrav(state)
 	holdGrav = state
 	gravVal = holdGrav and (tonumber(gInp and gInp.Text) or workspace.Gravity) or nil
 	if gHold then
-		gHold.Text = holdGrav and "🔒 Держать: Вкл" or "🔒 Держать: Выкл"
+		gHold.Text = holdGrav and tr("holdOn") or tr("holdOff")
 		gHold.BackgroundColor3 = holdGrav and Color3.fromRGB(0, 170, 0) or Color3.fromRGB(150, 100, 0)
 	end
 end
@@ -360,7 +588,6 @@ local function removeNoclip()
 	if char then
 		for _, part in ipairs(char:GetDescendants()) do
 			if part:IsA("BasePart") then
-				-- Аксессуары и волосы не трогаем, возвращаем коллизию только частям тела
 				if not part:FindFirstAncestorOfClass("Accessory") and noclipCoreParts[part.Name] then
 					if noclipSavedCollide[part] ~= nil then
 						part.CanCollide = noclipSavedCollide[part]
@@ -515,24 +742,24 @@ ExitAllBtn.MouseButton1Click:Connect(cleanupHub)
 local function executeLuaCode(srcText, onStatus)
 	local trimmed = tostring(srcText or ""):gsub("^%s+", ""):gsub("%s+$", "")
 	if trimmed == "" then
-		if onStatus then onStatus("Код пустой", true) end
+		if onStatus then onStatus("Empty", true) end
 		return false
 	end
 	if not loadstring then
-		if onStatus then onStatus("loadstring не поддерживается", true) end
+		if onStatus then onStatus("loadstring unsupported", true) end
 		return false
 	end
 	local fn, compileErr = loadstring(trimmed)
 	if not fn then
-		if onStatus then onStatus("Ошибка кода: " .. tostring(compileErr):sub(1, 38), true) end
+		if onStatus then onStatus("Compile error: " .. tostring(compileErr):sub(1, 38), true) end
 		return false
 	end
 	local execOk, execErr = pcall(fn)
 	if execOk then
-		if onStatus then onStatus("Скрипт успешно запущен!", false) end
+		if onStatus then onStatus("OK", false) end
 		return true
 	else
-		if onStatus then onStatus("Ошибка запуска: " .. tostring(execErr):sub(1, 38), true) end
+		if onStatus then onStatus("Runtime error: " .. tostring(execErr):sub(1, 38), true) end
 		return false
 	end
 end
@@ -552,7 +779,7 @@ local function addSavedScriptEntry(scriptName, scriptCode)
 		return false
 	end
 	table.insert(savedScripts, {
-		name = (nTxt ~= "" and nTxt or ("Скрипт #" .. tostring(#savedScripts + 1))),
+		name = (nTxt ~= "" and nTxt or ("Script #" .. tostring(#savedScripts + 1))),
 		code = cTxt
 	})
 	saveHomeToDisk(savedScripts)
@@ -585,7 +812,7 @@ safeRun(function()
 		Scroll.CanvasSize = UDim2.new(0, 0, 0, math.max(totalH, Scroll.AbsoluteSize.Y))
 	end
 
-	local function makeToggleRow(labelText, order, initialState, onChange)
+	local function makeToggleRow(trKey, order, initialState, onChange)
 		local btn = Instance.new("TextButton", Scroll)
 		btn.Size = UDim2.new(1, -6, 0, 36)
 		btn.LayoutOrder = order
@@ -596,17 +823,19 @@ safeRun(function()
 
 		local state = initialState == true
 		local function paintToggle()
+			local baseTxt = tr(trKey)
 			if state then
-				btn.Text = labelText .. " [ ON ]"
+				btn.Text = baseTxt .. " [ ON ]"
 				btn.TextColor3 = Color3.fromRGB(0, 255, 130)
 				btn.BackgroundColor3 = Color3.fromRGB(30, 50, 45)
 			else
-				btn.Text = labelText .. " [ OFF ]"
+				btn.Text = baseTxt .. " [ OFF ]"
 				btn.TextColor3 = Color3.fromRGB(220, 220, 220)
 				btn.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
 			end
 		end
 		paintToggle()
+		table.insert(langRefreshCallbacks, paintToggle)
 
 		btn.MouseButton1Click:Connect(function()
 			state = not state
@@ -614,13 +843,10 @@ safeRun(function()
 			if onChange then onChange(state) end
 		end)
 
-		return btn, function(newState)
-			state = (newState == true)
-			paintToggle()
-		end
+		return btn
 	end
 
-	local function makeNumberBoxRow(labelText, defaultVal, order, onApply)
+	local function makeNumberBoxRow(trKey, defaultVal, order, onApply)
 		local holder = Instance.new("Frame", Scroll)
 		holder.Size = UDim2.new(1, -6, 0, 58)
 		holder.LayoutOrder = order
@@ -632,19 +858,20 @@ safeRun(function()
 		lbl.Size = UDim2.new(1, -12, 0, 20)
 		lbl.Position = UDim2.new(0, 8, 0, 3)
 		lbl.BackgroundTransparency = 1
-		lbl.Text = labelText
+		lbl.Text = tr(trKey)
 		lbl.TextColor3 = Color3.fromRGB(220, 220, 220)
 		lbl.TextSize = 12
 		lbl.Font = Enum.Font.GothamBold
 		lbl.TextXAlignment = Enum.TextXAlignment.Left
 		lbl.ZIndex = 59
+		table.insert(langRefreshCallbacks, function() lbl.Text = tr(trKey) end)
 
 		local box = Instance.new("TextBox", holder)
 		box.Size = UDim2.new(1, -16, 0, 26)
 		box.Position = UDim2.new(0, 8, 0, 26)
 		box.BackgroundColor3 = Color3.fromRGB(55, 55, 75)
 		box.Text = tostring(defaultVal)
-		box.PlaceholderText = "Число или 'inf'"
+		box.PlaceholderText = "0..inf"
 		box.TextColor3 = Color3.fromRGB(0, 200, 255)
 		box.TextSize = 13
 		box.Font = Enum.Font.GothamBold
@@ -655,10 +882,10 @@ safeRun(function()
 		local function commitBox()
 			local txt = tostring(box.Text or ""):lower():gsub("%s", "")
 			local num
-			if txt == "inf" or txt == "huge" or txt == "math.huge" or txt == "бесконечность" then
+			if txt == "inf" or txt == "huge" or txt == "math.huge" then
 				num = math.huge
 				box.Text = "inf"
-			elseif txt == "-inf" or txt == "-huge" or txt == "-бесконечность" then
+			elseif txt == "-inf" or txt == "-huge" then
 				num = -math.huge
 				box.Text = "-inf"
 			else
@@ -677,7 +904,7 @@ safeRun(function()
 		return holder, box
 	end
 
-	-- === 🌀 ГРАВИТАЦИЯ (из планшет-версии) ===
+	-- === 🌀 ГРАВИТАЦИЯ ===
 	local gBox = Instance.new("Frame", Scroll)
 	gBox.Size = UDim2.new(1, -6, 0, 206)
 	gBox.LayoutOrder = 1
@@ -689,7 +916,7 @@ safeRun(function()
 	gTitle.Size = UDim2.new(1, -12, 0, 18)
 	gTitle.Position = UDim2.new(0, 8, 0, 3)
 	gTitle.BackgroundTransparency = 1
-	gTitle.Text = "🌀 Гравитация"
+	gTitle.Text = tr("gravTitle")
 	gTitle.TextColor3 = Color3.fromRGB(255, 200, 0)
 	gTitle.TextSize = 12
 	gTitle.Font = Enum.Font.GothamBold
@@ -697,10 +924,10 @@ safeRun(function()
 	gTitle.ZIndex = 59
 
 	local gravLbl = Instance.new("TextLabel", gBox)
-	gravLbl.Size = UDim2.new(0, 88, 0, 24)
+	gravLbl.Size = UDim2.new(0, 96, 0, 24)
 	gravLbl.Position = UDim2.new(0, 8, 0, 23)
 	gravLbl.BackgroundTransparency = 1
-	gravLbl.Text = "Гравитация:"
+	gravLbl.Text = tr("gravLbl")
 	gravLbl.TextColor3 = Color3.fromRGB(220, 220, 220)
 	gravLbl.TextSize = 11
 	gravLbl.Font = Enum.Font.Gotham
@@ -708,8 +935,8 @@ safeRun(function()
 	gravLbl.ZIndex = 59
 
 	gInp = Instance.new("TextBox", gBox)
-	gInp.Size = UDim2.new(1, -104, 0, 24)
-	gInp.Position = UDim2.new(0, 96, 0, 23)
+	gInp.Size = UDim2.new(1, -112, 0, 24)
+	gInp.Position = UDim2.new(0, 104, 0, 23)
 	gInp.BackgroundColor3 = Color3.fromRGB(55, 55, 75)
 	gInp.Text = tostring(workspace.Gravity)
 	gInp.TextColor3 = Color3.new(1, 1, 1)
@@ -720,10 +947,10 @@ safeRun(function()
 	Instance.new("UICorner", gInp).CornerRadius = UDim.new(0, 6)
 
 	local jumpInfoLbl = Instance.new("TextLabel", gBox)
-	jumpInfoLbl.Size = UDim2.new(0, 88, 0, 22)
+	jumpInfoLbl.Size = UDim2.new(0, 96, 0, 22)
 	jumpInfoLbl.Position = UDim2.new(0, 8, 0, 51)
 	jumpInfoLbl.BackgroundTransparency = 1
-	jumpInfoLbl.Text = "Авто-прыжок:"
+	jumpInfoLbl.Text = tr("autoJumpLbl")
 	jumpInfoLbl.TextColor3 = Color3.fromRGB(255, 255, 0)
 	jumpInfoLbl.TextSize = 11
 	jumpInfoLbl.Font = Enum.Font.Gotham
@@ -731,8 +958,8 @@ safeRun(function()
 	jumpInfoLbl.ZIndex = 59
 
 	gJumpInfo = Instance.new("TextLabel", gBox)
-	gJumpInfo.Size = UDim2.new(1, -104, 0, 22)
-	gJumpInfo.Position = UDim2.new(0, 96, 0, 51)
+	gJumpInfo.Size = UDim2.new(1, -112, 0, 22)
+	gJumpInfo.Position = UDim2.new(0, 104, 0, 51)
 	gJumpInfo.BackgroundColor3 = Color3.fromRGB(40, 40, 55)
 	gJumpInfo.Text = tostring(calculateJumpPower(workspace.Gravity))
 	gJumpInfo.TextColor3 = Color3.fromRGB(0, 255, 0)
@@ -742,10 +969,10 @@ safeRun(function()
 	Instance.new("UICorner", gJumpInfo).CornerRadius = UDim.new(0, 6)
 
 	local customJumpLbl = Instance.new("TextLabel", gBox)
-	customJumpLbl.Size = UDim2.new(0, 88, 0, 24)
+	customJumpLbl.Size = UDim2.new(0, 96, 0, 24)
 	customJumpLbl.Position = UDim2.new(0, 8, 0, 77)
 	customJumpLbl.BackgroundTransparency = 1
-	customJumpLbl.Text = "Свой прыжок:"
+	customJumpLbl.Text = tr("customJumpLbl")
 	customJumpLbl.TextColor3 = Color3.fromRGB(220, 220, 220)
 	customJumpLbl.TextSize = 11
 	customJumpLbl.Font = Enum.Font.Gotham
@@ -753,8 +980,8 @@ safeRun(function()
 	customJumpLbl.ZIndex = 59
 
 	gJumpInp = Instance.new("TextBox", gBox)
-	gJumpInp.Size = UDim2.new(1, -104, 0, 24)
-	gJumpInp.Position = UDim2.new(0, 96, 0, 77)
+	gJumpInp.Size = UDim2.new(1, -112, 0, 24)
+	gJumpInp.Position = UDim2.new(0, 104, 0, 77)
 	gJumpInp.BackgroundColor3 = Color3.fromRGB(55, 55, 75)
 	gJumpInp.Text = "50"
 	gJumpInp.TextColor3 = Color3.new(1, 1, 1)
@@ -785,31 +1012,32 @@ safeRun(function()
 	applyGravBtn.Size = UDim2.new(1, -16, 0, 24)
 	applyGravBtn.Position = UDim2.new(0, 8, 0, 106)
 	applyGravBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
-	applyGravBtn.Text = "Применить"
+	applyGravBtn.Text = tr("applyBtn")
 	applyGravBtn.TextColor3 = Color3.new(1, 1, 1)
 	applyGravBtn.Font = Enum.Font.GothamBold
 	applyGravBtn.TextSize = 12
 	applyGravBtn.ZIndex = 59
 	Instance.new("UICorner", applyGravBtn).CornerRadius = UDim.new(0, 6)
 
-	local function makePresetBtn(txt, xScale, xOff, bg)
+	local function makePresetBtn(trKey, xScale, xOff, bg)
 		local b = Instance.new("TextButton", gBox)
 		b.Size = UDim2.new(0.24, -2, 0, 24)
 		b.Position = UDim2.new(xScale, xOff, 0, 135)
 		b.BackgroundColor3 = bg or Color3.fromRGB(80, 80, 100)
-		b.Text = txt
+		b.Text = tr(trKey)
 		b.TextColor3 = Color3.new(1, 1, 1)
 		b.Font = Enum.Font.GothamBold
 		b.TextSize = 11
 		b.ZIndex = 59
 		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+		table.insert(langRefreshCallbacks, function() b.Text = tr(trKey) end)
 		return b
 	end
 
-	local lowGravBtn   = makePresetBtn("Низкая",  0,    8)
-	local normGravBtn  = makePresetBtn("Норм",    0.25, 6)
-	local highGravBtn  = makePresetBtn("Высокая", 0.50, 4)
-	local resetGravBtn = makePresetBtn("Сброс",   0.75, 2, Color3.fromRGB(200, 50, 50))
+	local lowGravBtn   = makePresetBtn("lowGrav",  0,    8)
+	local normGravBtn  = makePresetBtn("normGrav", 0.25, 6)
+	local highGravBtn  = makePresetBtn("highGrav", 0.50, 4)
+	local resetGravBtn = makePresetBtn("resetGrav",0.75, 2, Color3.fromRGB(200, 50, 50))
 
 	applyGravBtn.MouseButton1Click:Connect(function()
 		if not setGravity(gInp.Text, true) then
@@ -859,13 +1087,22 @@ safeRun(function()
 	gHold.Size = UDim2.new(1, -16, 0, 26)
 	gHold.Position = UDim2.new(0, 8, 0, 168)
 	gHold.BackgroundColor3 = Color3.fromRGB(150, 100, 0)
-	gHold.Text = "🔒 Держать: Выкл"
+	gHold.Text = tr("holdOff")
 	gHold.TextColor3 = Color3.new(1, 1, 1)
 	gHold.Font = Enum.Font.GothamBold
 	gHold.TextSize = 12
 	gHold.ZIndex = 59
 	Instance.new("UICorner", gHold).CornerRadius = UDim.new(0, 6)
 	gHold.MouseButton1Click:Connect(function() setHoldGrav(not holdGrav) end)
+
+	table.insert(langRefreshCallbacks, function()
+		gTitle.Text = tr("gravTitle")
+		gravLbl.Text = tr("gravLbl")
+		jumpInfoLbl.Text = tr("autoJumpLbl")
+		customJumpLbl.Text = tr("customJumpLbl")
+		applyGravBtn.Text = tr("applyBtn")
+		gHold.Text = holdGrav and tr("holdOn") or tr("holdOff")
+	end)
 
 	updateJumpInfo(workspace.Gravity)
 
@@ -883,19 +1120,24 @@ safeRun(function()
 		miniBtn.Text = (boundFunc == "Aimbot") and "🎯" or "🔒"
 	end
 
+	local function paintAimBtn()
+		if not tBtn then return end
+		tBtn.Text = aimOn and tr("aimOn") or tr("aimOff")
+		tBtn.TextColor3 = aimOn and Color3.fromRGB(0, 255, 130) or Color3.fromRGB(220, 220, 220)
+		tBtn.BackgroundColor3 = aimOn and Color3.fromRGB(30, 50, 45) or Color3.fromRGB(35, 35, 48)
+	end
+
 	local function setAimbot(state)
 		aimOn = state
 		if not aimOn then
 			randPlr = nil
 			randTimer = 0
 		end
-		if tBtn then
-			tBtn.Text = aimOn and "🎯 Аимбот [ ON ]" or "🎯 Аимбот [ OFF ]"
-			tBtn.TextColor3 = aimOn and Color3.fromRGB(0, 255, 130) or Color3.fromRGB(220, 220, 220)
-			tBtn.BackgroundColor3 = aimOn and Color3.fromRGB(30, 50, 45) or Color3.fromRGB(35, 35, 48)
-		end
+		paintAimBtn()
 		syncMiniVisual()
 	end
+
+	table.insert(langRefreshCallbacks, paintAimBtn)
 
 	local origSetHoldGrav = setHoldGrav
 	setHoldGrav = function(state)
@@ -912,7 +1154,7 @@ safeRun(function()
 	tBtn = Instance.new("TextButton", row)
 	tBtn.Size = UDim2.new(1, -42, 1, 0)
 	tBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
-	tBtn.Text = "🎯 Аимбот [ OFF ]"
+	tBtn.Text = tr("aimOff")
 	tBtn.TextColor3 = Color3.fromRGB(220, 220, 220)
 	tBtn.Font = Enum.Font.GothamBold
 	tBtn.TextSize = 13
@@ -948,7 +1190,7 @@ safeRun(function()
 		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
 		return b
 	end
-	local bRand, bClose, bFar = mBtn("🎲 Рандомно", 6), mBtn("📍 Ближайшие", 34), mBtn("🔭 Дальние", 62)
+	local bRand, bClose, bFar = mBtn("🎲 Random", 6), mBtn("📍 Closest", 34), mBtn("🔭 Farthest", 62)
 
 	local pSc = Instance.new("ScrollingFrame", drop)
 	pSc.Size = UDim2.new(1, -12, 0, 108)
@@ -964,7 +1206,7 @@ safeRun(function()
 	local function locked() return selPlr ~= nil and selPlr.Parent == Players end
 	local function paint()
 		local lk = locked()
-		for k, v in pairs({Random={bRand,"🎲 Рандомно"}, Closest={bClose,"📍 Ближайшие"}, Farthest={bFar,"🔭 Дальние"}}) do
+		for k, v in pairs({Random={bRand,"🎲 Random"}, Closest={bClose,"📍 Closest"}, Farthest={bFar,"🔭 Farthest"}}) do
 			local b, t = v[1], v[2]
 			if not lk and mode == k then
 				b.BackgroundColor3 = Color3.fromRGB(30, 65, 45)
@@ -973,7 +1215,7 @@ safeRun(function()
 			elseif lk then
 				b.BackgroundColor3 = Color3.fromRGB(32, 32, 42)
 				b.TextColor3 = Color3.fromRGB(110, 110, 130)
-				b.Text = t .. " [ЗАБЛОК]"
+				b.Text = t .. " [LOCK]"
 			else
 				b.BackgroundColor3 = Color3.fromRGB(45, 45, 62)
 				b.TextColor3 = Color3.fromRGB(220, 220, 220)
@@ -1050,7 +1292,7 @@ safeRun(function()
 
 	local addMiniBtn = Instance.new("TextButton", Scroll)
 	addMiniBtn.Size = UDim2.new(1, -6, 0, 34); addMiniBtn.LayoutOrder = 4
-	addMiniBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 65); addMiniBtn.Text = "➕ Добавить маленькую кнопку"
+	addMiniBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 65); addMiniBtn.Text = tr("addMini")
 	addMiniBtn.TextColor3 = Color3.fromRGB(0, 200, 255); addMiniBtn.Font = Enum.Font.GothamBold; addMiniBtn.TextSize = 12
 	addMiniBtn.TextWrapped = true; addMiniBtn.ZIndex = 59
 	Instance.new("UICorner", addMiniBtn).CornerRadius = UDim.new(0, 8)
@@ -1062,20 +1304,26 @@ safeRun(function()
 
 	local pickAim = Instance.new("TextButton", pickHolder)
 	pickAim.Size = UDim2.new(1, -12, 0, 26); pickAim.Position = UDim2.new(0, 6, 0, 6)
-	pickAim.BackgroundColor3 = Color3.fromRGB(45, 45, 62); pickAim.Text = "🎯 Аимбот"
+	pickAim.BackgroundColor3 = Color3.fromRGB(45, 45, 62); pickAim.Text = tr("pickAim")
 	pickAim.TextColor3 = Color3.fromRGB(0, 255, 130); pickAim.Font = Enum.Font.GothamBold; pickAim.TextSize = 12; pickAim.ZIndex = 59
 	Instance.new("UICorner", pickAim).CornerRadius = UDim.new(0, 6)
 
 	local pickGrav = Instance.new("TextButton", pickHolder)
 	pickGrav.Size = UDim2.new(1, -12, 0, 26); pickGrav.Position = UDim2.new(0, 6, 0, 36)
-	pickGrav.BackgroundColor3 = Color3.fromRGB(45, 45, 62); pickGrav.Text = "🔒 Держать гравитацию"
+	pickGrav.BackgroundColor3 = Color3.fromRGB(45, 45, 62); pickGrav.Text = tr("pickGrav")
 	pickGrav.TextColor3 = Color3.fromRGB(220, 220, 220); pickGrav.Font = Enum.Font.GothamBold; pickGrav.TextSize = 12; pickGrav.ZIndex = 59
 	Instance.new("UICorner", pickGrav).CornerRadius = UDim.new(0, 6)
 
 	addMiniBtn.MouseButton1Click:Connect(function()
 		pickHolder.Visible = not pickHolder.Visible
-		addMiniBtn.Text = pickHolder.Visible and "Выберите функцию, которую хотите сделать маленькой кнопкой" or "➕ Добавить маленькую кнопку"
+		addMiniBtn.Text = pickHolder.Visible and tr("pickMiniHint") or tr("addMini")
 		syncScriptCanvas()
+	end)
+
+	table.insert(langRefreshCallbacks, function()
+		addMiniBtn.Text = pickHolder.Visible and tr("pickMiniHint") or tr("addMini")
+		pickAim.Text = tr("pickAim")
+		pickGrav.Text = tr("pickGrav")
 	end)
 
 	local function spawnMiniFor(funcKey)
@@ -1084,7 +1332,7 @@ safeRun(function()
 		miniBtn.Visible = true
 		syncMiniVisual()
 		pickHolder.Visible = false
-		addMiniBtn.Text = "➕ Добавить маленькую кнопку"
+		addMiniBtn.Text = tr("addMini")
 		syncScriptCanvas()
 	end
 
@@ -1094,9 +1342,10 @@ safeRun(function()
 	-- === 🛠 ПОЧИНИТЬ ДВИЖЕНИЕ ===
 	local fixMoveBtn = Instance.new("TextButton", Scroll)
 	fixMoveBtn.Size = UDim2.new(1, -6, 0, 34); fixMoveBtn.LayoutOrder = 6
-	fixMoveBtn.BackgroundColor3 = Color3.fromRGB(45, 95, 70); fixMoveBtn.Text = "🛠 Починить движение персонажа"
+	fixMoveBtn.BackgroundColor3 = Color3.fromRGB(45, 95, 70); fixMoveBtn.Text = tr("fixMove")
 	fixMoveBtn.TextColor3 = Color3.new(1, 1, 1); fixMoveBtn.Font = Enum.Font.GothamBold; fixMoveBtn.TextSize = 12; fixMoveBtn.ZIndex = 59
 	Instance.new("UICorner", fixMoveBtn).CornerRadius = UDim.new(0, 8)
+	table.insert(langRefreshCallbacks, function() fixMoveBtn.Text = tr("fixMove") end)
 	fixMoveBtn.MouseButton1Click:Connect(function()
 		local char = player.Character
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -1109,7 +1358,7 @@ safeRun(function()
 	end)
 
 	-- === NOCLIP (исправленный) ===
-	makeToggleRow("🚫 Noclip", 7, false, function(state)
+	makeToggleRow("noclip", 7, false, function(state)
 		noclipOn = state
 		if state then applyNoclip() else removeNoclip() end
 	end)
@@ -1207,13 +1456,13 @@ safeRun(function()
 	end
 	stopFlyFn = stopFly
 
-	makeToggleRow("✈ Fly", 8, false, function(state)
+	makeToggleRow("fly", 8, false, function(state)
 		flyOn = state
 		if state then startFly() else stopFly() end
 	end)
 
 	-- === INFINITE JUMP & ANTI-JUMP ===
-	makeToggleRow("🦘 Infinite Jump", 9, false, function(state)
+	makeToggleRow("infJump", 9, false, function(state)
 		infJumpOn = state
 	end)
 
@@ -1246,7 +1495,7 @@ safeRun(function()
 		end
 	end
 
-	makeToggleRow("🚫 Anti-Jump", 10, false, function(state)
+	makeToggleRow("antiJump", 10, false, function(state)
 		antiJumpOn = state
 		if state then enableAntiJump() else disableAntiJump() end
 	end)
@@ -1274,7 +1523,7 @@ safeRun(function()
 		end
 	end
 
-	makeToggleRow("🎭 Fake Headless", 11, false, function(state)
+	makeToggleRow("fakeHead", 11, false, function(state)
 		fakeHeadlessOn = state
 		if state then enableFakeHeadless() else disableFakeHeadless() end
 	end)
@@ -1348,7 +1597,7 @@ safeRun(function()
 	end
 	stopWallHopFn = stopWallHop
 
-	makeToggleRow("🧗 Auto Wallhop", 12, false, function(state)
+	makeToggleRow("wallhop", 12, false, function(state)
 		wallHopOn = state
 		if state then startWallHop() else stopWallHop() end
 	end)
@@ -1378,7 +1627,7 @@ safeRun(function()
 	end
 	clearESPFn = clearESP
 
-	makeToggleRow("👁 ESP", 13, false, function(state)
+	makeToggleRow("esp", 13, false, function(state)
 		espOn = state
 		if state then
 			clearESP()
@@ -1406,13 +1655,13 @@ safeRun(function()
 	end
 	toggleFullbrightFn = toggleFullbright
 
-	makeToggleRow("💡 Fullbright", 14, false, function(state)
+	makeToggleRow("fullbright", 14, false, function(state)
 		fullbrightOn = state
 		toggleFullbright(state)
 	end)
 
 	-- === SPEED & FLY SPEED ===
-	makeNumberBoxRow("⚡ Speed игрока", 16, 15, function(value)
+	makeNumberBoxRow("speedLbl", 16, 15, function(value)
 		speedValue = value
 		if player.Character then
 			local hum = player.Character:FindFirstChildOfClass("Humanoid")
@@ -1420,7 +1669,7 @@ safeRun(function()
 		end
 	end)
 
-	makeNumberBoxRow("✈ Fly Speed", 50, 16, function(value)
+	makeNumberBoxRow("flySpeedLbl", 50, 16, function(value)
 		flySpeedValue = value
 	end)
 
@@ -1436,7 +1685,7 @@ safeRun(function()
 	morphTitle.Size = UDim2.new(1, -12, 0, 18)
 	morphTitle.Position = UDim2.new(0, 8, 0, 3)
 	morphTitle.BackgroundTransparency = 1
-	morphTitle.Text = "🧬 Морф в игрока (+анимации)"
+	morphTitle.Text = tr("morphTitle")
 	morphTitle.TextColor3 = Color3.fromRGB(180, 0, 255)
 	morphTitle.TextSize = 12
 	morphTitle.Font = Enum.Font.GothamBold
@@ -1459,13 +1708,18 @@ safeRun(function()
 	morphInput.Position = UDim2.new(0, 8, 0, 60)
 	morphInput.BackgroundColor3 = Color3.fromRGB(55, 55, 75)
 	morphInput.Text = ""
-	morphInput.PlaceholderText = "Ник или User ID..."
+	morphInput.PlaceholderText = tr("morphPh")
 	morphInput.TextColor3 = Color3.new(1, 1, 1)
 	morphInput.TextSize = 13
 	morphInput.Font = Enum.Font.Gotham
 	morphInput.ClearTextOnFocus = false
 	morphInput.ZIndex = 59
 	Instance.new("UICorner", morphInput).CornerRadius = UDim.new(0, 6)
+
+	table.insert(langRefreshCallbacks, function()
+		morphTitle.Text = tr("morphTitle")
+		morphInput.PlaceholderText = tr("morphPh")
+	end)
 
 	local morphHue = 0
 	RunService.RenderStepped:Connect(function(dt)
@@ -1481,7 +1735,7 @@ safeRun(function()
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 
 		if not character or not humanoid or targetInput == "" then
-			morphBtn.Text = "❌ Пусто"
+			morphBtn.Text = "❌"
 			task.wait(1)
 			morphBtn.Text = "MORPH"
 			return
@@ -1495,14 +1749,14 @@ safeRun(function()
 			if idSuccess then
 				targetUserId = idResult
 			else
-				morphBtn.Text = "❌ Ник не найден"
+				morphBtn.Text = "❌"
 				task.wait(1.5)
 				morphBtn.Text = "MORPH"
 				return
 			end
 		end
 
-		morphBtn.Text = "⏳ Загрузка..."
+		morphBtn.Text = "⏳"
 
 		local modelSuccess, generatedModel = pcall(function()
 			local desc = Players:GetHumanoidDescriptionFromUserId(targetUserId)
@@ -1590,7 +1844,6 @@ safeRun(function()
 					return Players:GetHumanoidDescriptionFromUserId(targetUserId)
 				end)
 
-				local loadedCount = 0
 				if okDesc and desc then
 					local animIDs = {
 						{name = "idle", id = desc.IdleAnimation, priority = "Idle"},
@@ -1620,23 +1873,17 @@ safeRun(function()
 								end
 								track.Looped = true
 								track:Play()
-								loadedCount = loadedCount + 1
 							end
 						end
 					end
 				end
-
-				if loadedCount == 0 then
-					morphBtn.Text = "⚠️ Анимации нет"
-					task.wait(1.5)
-				end
 			end
 
-			morphBtn.Text = "✅ Готово!"
+			morphBtn.Text = "✅"
 			task.wait(1.5)
 			morphBtn.Text = "MORPH"
 		else
-			morphBtn.Text = "❌ Ошибка"
+			morphBtn.Text = "❌"
 			task.wait(1.5)
 			morphBtn.Text = "MORPH"
 		end
@@ -1654,7 +1901,7 @@ safeRun(function()
 	tpLabel.Size = UDim2.new(1, -12, 0, 20)
 	tpLabel.Position = UDim2.new(0, 8, 0, 3)
 	tpLabel.BackgroundTransparency = 1
-	tpLabel.Text = "🌀 Studs для телепорта (1 stud = 1 метр)"
+	tpLabel.Text = tr("tpHolderLbl")
 	tpLabel.TextColor3 = Color3.fromRGB(220, 220, 220)
 	tpLabel.TextSize = 12
 	tpLabel.Font = Enum.Font.GothamBold
@@ -1666,7 +1913,7 @@ safeRun(function()
 	tpBox.Position = UDim2.new(0, 8, 0, 26)
 	tpBox.BackgroundColor3 = Color3.fromRGB(55, 55, 75)
 	tpBox.Text = "2"
-	tpBox.PlaceholderText = "Сколько studs?"
+	tpBox.PlaceholderText = "2"
 	tpBox.TextColor3 = Color3.fromRGB(0, 200, 255)
 	tpBox.TextSize = 13
 	tpBox.Font = Enum.Font.GothamBold
@@ -1689,7 +1936,7 @@ safeRun(function()
 	tpBtn.Size = UDim2.new(1, -6, 0, 36)
 	tpBtn.LayoutOrder = 19
 	tpBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
-	tpBtn.Text = "🌀 Телепорт вперёд"
+	tpBtn.Text = tr("tpBtn")
 	tpBtn.TextColor3 = Color3.fromRGB(0, 200, 255)
 	tpBtn.TextSize = 13
 	tpBtn.Font = Enum.Font.GothamBold
@@ -1709,7 +1956,7 @@ safeRun(function()
 	lagBtn.Size = UDim2.new(1, -6, 0, 36)
 	lagBtn.LayoutOrder = 20
 	lagBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
-	lagBtn.Text = "💥 Лаг (1 сек)"
+	lagBtn.Text = tr("lagBtn")
 	lagBtn.TextColor3 = Color3.fromRGB(180, 0, 255)
 	lagBtn.TextSize = 13
 	lagBtn.Font = Enum.Font.GothamBold
@@ -1717,7 +1964,7 @@ safeRun(function()
 	Instance.new("UICorner", lagBtn).CornerRadius = UDim.new(0, 8)
 
 	lagBtn.MouseButton1Click:Connect(function()
-		lagBtn.Text = "💥 Лагает..."
+		lagBtn.Text = "💥..."
 		lagBtn.BackgroundColor3 = Color3.fromRGB(60, 20, 70)
 		local startTime = tick()
 
@@ -1752,18 +1999,24 @@ safeRun(function()
 		end)
 
 		task.wait(1)
-		lagBtn.Text = "💥 Лаг (1 сек)"
+		lagBtn.Text = tr("lagBtn")
 		lagBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
 	end)
 
-	-- === 🎭 ЭМОЦИИ (кнопка + окно слотов/эмоций) ===
+	table.insert(langRefreshCallbacks, function()
+		tpLabel.Text = tr("tpHolderLbl")
+		tpBtn.Text = tr("tpBtn")
+		lagBtn.Text = tr("lagBtn")
+	end)
+
+	-- === 🎭 ЭМОЦИИ ===
 	local EmoteBtn = Instance.new("TextButton", ScreenGui)
 	EmoteBtn.Name = "EmoteToggleBtn"
 	EmoteBtn.Size = UDim2.new(0, 130, 0, 34)
 	EmoteBtn.Position = UDim2.new(0.5, -65, 0, 12)
 	EmoteBtn.BackgroundColor3 = Color3.fromRGB(180, 0, 255)
 	EmoteBtn.BorderSizePixel = 0
-	EmoteBtn.Text = "🎭 Эмоции"
+	EmoteBtn.Text = "🎭 Emotes"
 	EmoteBtn.TextColor3 = Color3.new(1, 1, 1)
 	EmoteBtn.Font = Enum.Font.GothamBold
 	EmoteBtn.TextSize = 13
@@ -1774,21 +2027,21 @@ safeRun(function()
 	local wasEmoteBtnDragged = makeMovable(EmoteBtn, EmoteBtn)
 
 	local allEmotes = {
-		{name = "Танцевать", command = "dance"},
-		{name = "Танцевать 1", command = "dance1"},
-		{name = "Танцевать 2", command = "dance2"},
-		{name = "Танцевать 3", command = "dance3"},
-		{name = "Танцевать 4", command = "dance4"},
-		{name = "Танцевать 5", command = "dance5"},
-		{name = "Танцевать 6", command = "dance6"},
-		{name = "Танцевать 7", command = "dance7"},
-		{name = "Танцевать 8", command = "dance8"},
-		{name = "Танцевать 9", command = "dance9"},
-		{name = "Танцевать 10", command = "dance10"},
-		{name = "Махать", command = "wave"},
-		{name = "Смеяться", command = "laugh"},
-		{name = "Радоваться", command = "cheer"},
-		{name = "Показывать", command = "point"}
+		{name = "dance", command = "dance"},
+		{name = "dance1", command = "dance1"},
+		{name = "dance2", command = "dance2"},
+		{name = "dance3", command = "dance3"},
+		{name = "dance4", command = "dance4"},
+		{name = "dance5", command = "dance5"},
+		{name = "dance6", command = "dance6"},
+		{name = "dance7", command = "dance7"},
+		{name = "dance8", command = "dance8"},
+		{name = "dance9", command = "dance9"},
+		{name = "dance10", command = "dance10"},
+		{name = "wave", command = "wave"},
+		{name = "laugh", command = "laugh"},
+		{name = "cheer", command = "cheer"},
+		{name = "point", command = "point"}
 	}
 
 	local emoteSlots = {}
@@ -1830,7 +2083,7 @@ safeRun(function()
 	local EmoteTitle = Instance.new("TextLabel", EmoteFrame)
 	EmoteTitle.Size = UDim2.new(1, -40, 0, 38)
 	EmoteTitle.BackgroundColor3 = Color3.fromRGB(30, 30, 42)
-	EmoteTitle.Text = "  🎭 Меню эмоций"
+	EmoteTitle.Text = "  🎭 Emotes"
 	EmoteTitle.TextColor3 = Color3.fromRGB(180, 0, 255)
 	EmoteTitle.Font = Enum.Font.GothamBold
 	EmoteTitle.TextSize = 16
@@ -1855,7 +2108,7 @@ safeRun(function()
 	SlotsTab.Size = UDim2.new(0.47, 0, 0, 28)
 	SlotsTab.Position = UDim2.new(0, 10, 0, 44)
 	SlotsTab.BackgroundColor3 = Color3.fromRGB(180, 0, 255)
-	SlotsTab.Text = "🎭 Мои слоты"
+	SlotsTab.Text = "Slots"
 	SlotsTab.TextColor3 = Color3.new(1, 1, 1)
 	SlotsTab.Font = Enum.Font.GothamBold
 	SlotsTab.TextSize = 12
@@ -1866,7 +2119,7 @@ safeRun(function()
 	AllTab.Size = UDim2.new(0.47, 0, 0, 28)
 	AllTab.Position = UDim2.new(0.53, -6, 0, 44)
 	AllTab.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
-	AllTab.Text = "📋 Все эмоции"
+	AllTab.Text = "All"
 	AllTab.TextColor3 = Color3.new(1, 1, 1)
 	AllTab.Font = Enum.Font.GothamBold
 	AllTab.TextSize = 12
@@ -1939,7 +2192,7 @@ safeRun(function()
 				local selTitle = Instance.new("TextLabel", selFrame)
 				selTitle.Size = UDim2.new(1, -34, 0, 34)
 				selTitle.BackgroundColor3 = Color3.fromRGB(50, 50, 65)
-				selTitle.Text = "  Слот " .. i .. " — выбери эмоцию"
+				selTitle.Text = "  Slot " .. i
 				selTitle.TextColor3 = Color3.new(1, 1, 1)
 				selTitle.Font = Enum.Font.GothamBold
 				selTitle.TextSize = 12
@@ -2025,7 +2278,7 @@ safeRun(function()
 	DeleteBtn.Size = UDim2.new(1, -20, 0, 30)
 	DeleteBtn.Position = UDim2.new(0, 10, 1, -68)
 	DeleteBtn.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
-	DeleteBtn.Text = "🗑️ Delete: Выкл"
+	DeleteBtn.Text = "🗑️ Delete: OFF"
 	DeleteBtn.TextColor3 = Color3.new(1, 1, 1)
 	DeleteBtn.Font = Enum.Font.GothamBold
 	DeleteBtn.TextSize = 13
@@ -2035,10 +2288,10 @@ safeRun(function()
 	DeleteBtn.MouseButton1Click:Connect(function()
 		deleteModeActive = not deleteModeActive
 		if deleteModeActive then
-			DeleteBtn.Text = "🗑️ Delete: Вкл (нажми слот)"
+			DeleteBtn.Text = "🗑️ Delete: ON"
 			DeleteBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 0)
 		else
-			DeleteBtn.Text = "🗑️ Delete: Выкл"
+			DeleteBtn.Text = "🗑️ Delete: OFF"
 			DeleteBtn.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
 		end
 	end)
@@ -2074,7 +2327,7 @@ safeRun(function()
 		pcall(function() EmoteBtn:Destroy() end)
 	end
 
-	makeToggleRow("🎭 Меню эмоций", 21, false, function(state)
+	makeToggleRow("emoteToggle", 21, false, function(state)
 		EmoteBtn.Visible = state
 		if not state then
 			EmoteFrame.Visible = false
@@ -2202,7 +2455,7 @@ end)
 safeRun(function()
 	local homeTitle = Instance.new("TextLabel", pageHome)
 	homeTitle.Size = UDim2.new(1, -36, 0, 26); homeTitle.BackgroundTransparency = 1
-	homeTitle.Text = "🏠 Дом — Сохранённые скрипты"; homeTitle.TextColor3 = Color3.fromRGB(0, 200, 255)
+	homeTitle.Text = tr("homeTitle"); homeTitle.TextColor3 = Color3.fromRGB(0, 200, 255)
 	homeTitle.Font = Enum.Font.GothamBold; homeTitle.TextSize = 14; homeTitle.TextXAlignment = Enum.TextXAlignment.Left; homeTitle.ZIndex = 58
 
 	local homeDBtn = Instance.new("TextButton", pageHome)
@@ -2214,41 +2467,44 @@ safeRun(function()
 
 	local saveNameInp = Instance.new("TextBox", pageHome)
 	saveNameInp.Size = UDim2.new(0.45, -4, 0, 28); saveNameInp.Position = UDim2.new(0, 0, 0, 30)
-	saveNameInp.BackgroundColor3 = Color3.fromRGB(35, 38, 54); saveNameInp.PlaceholderText = "Название..."
+	saveNameInp.BackgroundColor3 = Color3.fromRGB(35, 38, 54); saveNameInp.PlaceholderText = tr("homeNamePh")
 	saveNameInp.PlaceholderColor3 = Color3.fromRGB(135, 145, 180); saveNameInp.Text = ""
 	saveNameInp.TextColor3 = Color3.new(1, 1, 1); saveNameInp.Font = Enum.Font.Gotham; saveNameInp.TextSize = 12; saveNameInp.ClearTextOnFocus = false; saveNameInp.ZIndex = 58
 	Instance.new("UICorner", saveNameInp).CornerRadius = UDim.new(0, 7)
 
 	local saveCodeInp = Instance.new("TextBox", pageHome)
 	saveCodeInp.Size = UDim2.new(0.55, -4, 0, 28); saveCodeInp.Position = UDim2.new(0.45, 4, 0, 30)
-	saveCodeInp.BackgroundColor3 = Color3.fromRGB(35, 38, 54); saveCodeInp.PlaceholderText = "Код или loadstring(...)"
+	saveCodeInp.BackgroundColor3 = Color3.fromRGB(35, 38, 54); saveCodeInp.PlaceholderText = tr("homeCodePh")
 	saveCodeInp.PlaceholderColor3 = Color3.fromRGB(135, 145, 180); saveCodeInp.Text = ""
 	saveCodeInp.TextColor3 = Color3.new(1, 1, 1); saveCodeInp.Font = Enum.Font.Gotham; saveCodeInp.TextSize = 12; saveCodeInp.ClearTextOnFocus = false; saveCodeInp.ZIndex = 58
 	Instance.new("UICorner", saveCodeInp).CornerRadius = UDim.new(0, 7)
 
 	homeDBtn.MouseButton1Click:Connect(function()
 		if saveNameInp.Text == "" then
-			saveNameInp.Text = "Скрипт #" .. tostring(#savedScripts + 1)
+			saveNameInp.Text = "#" .. tostring(#savedScripts + 1)
 		end
 		saveCodeInp:CaptureFocus()
-		if homeStatus then
-			homeStatus.Text = "D: вставь код в поле и нажми «+ Сохранить в Дом»"
-			homeStatus.TextColor3 = Color3.fromRGB(110, 255, 170)
-		end
 	end)
 
 	local saveAddBtn = Instance.new("TextButton", pageHome)
 	saveAddBtn.Size = UDim2.new(1, 0, 0, 30); saveAddBtn.Position = UDim2.new(0, 0, 0, 64)
-	saveAddBtn.BackgroundColor3 = Color3.fromRGB(0, 155, 110); saveAddBtn.Text = "+ Сохранить в Дом"
+	saveAddBtn.BackgroundColor3 = Color3.fromRGB(0, 155, 110); saveAddBtn.Text = tr("homeSaveBtn")
 	saveAddBtn.TextColor3 = Color3.new(1, 1, 1); saveAddBtn.Font = Enum.Font.GothamBold; saveAddBtn.TextSize = 12; saveAddBtn.ZIndex = 58
 	Instance.new("UICorner", saveAddBtn).CornerRadius = UDim.new(0, 7)
 
 	homeStatus = Instance.new("TextLabel", pageHome)
 	homeStatus.Size = UDim2.new(1, 0, 0, 18); homeStatus.Position = UDim2.new(0, 0, 0, 98)
 	homeStatus.BackgroundTransparency = 1
-	homeStatus.Text = hasFileIO() and "Автосохранение включено • Нажми на название для копирования" or "Нажми на название для копирования кода"
+	homeStatus.Text = ""
 	homeStatus.TextColor3 = Color3.fromRGB(150, 205, 255); homeStatus.Font = Enum.Font.Gotham; homeStatus.TextSize = 11
 	homeStatus.TextXAlignment = Enum.TextXAlignment.Left; homeStatus.TextTruncate = Enum.TextTruncate.AtEnd; homeStatus.ZIndex = 58
+
+	table.insert(langRefreshCallbacks, function()
+		homeTitle.Text = tr("homeTitle")
+		saveNameInp.PlaceholderText = tr("homeNamePh")
+		saveCodeInp.PlaceholderText = tr("homeCodePh")
+		saveAddBtn.Text = tr("homeSaveBtn")
+	end)
 
 	local savedScroll = Instance.new("ScrollingFrame", pageHome)
 	savedScroll.Size = UDim2.new(1, 0, 1, -122); savedScroll.Position = UDim2.new(0, 0, 0, 120)
@@ -2273,19 +2529,15 @@ safeRun(function()
 			nameCopyBtn.TextColor3 = Color3.new(1, 1, 1); nameCopyBtn.Font = Enum.Font.GothamBold; nameCopyBtn.TextSize = 12
 			nameCopyBtn.TextXAlignment = Enum.TextXAlignment.Left; nameCopyBtn.TextTruncate = Enum.TextTruncate.AtEnd; nameCopyBtn.ZIndex = 60
 			nameCopyBtn.MouseButton1Click:Connect(function()
-				if copyToClipboardSafe(entry.code) then
-					homeStatus.Text = "Скопирован код: " .. entry.name
-					homeStatus.TextColor3 = Color3.fromRGB(110, 255, 170)
-				else
-					homeStatus.Text = "Код: " .. tostring(entry.code)
-					homeStatus.TextColor3 = Color3.fromRGB(140, 210, 255)
-				end
+				copyToClipboardSafe(entry.code)
+				homeStatus.Text = "✓ " .. entry.name
+				homeStatus.TextColor3 = Color3.fromRGB(110, 255, 170)
 			end)
 
 			local runB = Instance.new("TextButton", card)
 			runB.Size = UDim2.new(0, 68, 0, 28); runB.Position = UDim2.new(1, -112, 0.5, -14)
-			runB.BackgroundColor3 = Color3.fromRGB(0, 165, 115); runB.Text = "Запуск"
-			runB.TextColor3 = Color3.new(1, 1, 1); runB.Font = Enum.Font.GothamBold; runB.TextSize = 11; runB.ZIndex = 60
+			runB.BackgroundColor3 = Color3.fromRGB(0, 165, 115); runB.Text = "▶"
+			runB.TextColor3 = Color3.new(1, 1, 1); runB.Font = Enum.Font.GothamBold; runB.TextSize = 12; runB.ZIndex = 60
 			Instance.new("UICorner", runB).CornerRadius = UDim.new(0, 6)
 			runB.MouseButton1Click:Connect(function()
 				executeLuaCode(entry.code, function(msg, isErr)
@@ -2310,13 +2562,13 @@ safeRun(function()
 
 	saveAddBtn.MouseButton1Click:Connect(function()
 		if not addSavedScriptEntry(saveNameInp.Text, saveCodeInp.Text) then
-			homeStatus.Text = "Вставь код или ссылку скрипта"
+			homeStatus.Text = "!"
 			homeStatus.TextColor3 = Color3.fromRGB(255, 120, 120)
 			return
 		end
 		saveNameInp.Text = ""
 		saveCodeInp.Text = ""
-		homeStatus.Text = hasFileIO() and "Сохранено на диск" or "Сохранено в Дом"
+		homeStatus.Text = "✓"
 		homeStatus.TextColor3 = Color3.fromRGB(110, 255, 170)
 	end)
 	rebuildSavedList()
@@ -2330,7 +2582,7 @@ safeRun(function()
 	local codeTitle = Instance.new("TextLabel", pageCode)
 	codeTitle.Size = UDim2.new(1, 0, 0, 24)
 	codeTitle.BackgroundTransparency = 1
-	codeTitle.Text = ">_ Ввод локодов / крупных Lua-скриптов"
+	codeTitle.Text = tr("codeTitle")
 	codeTitle.TextColor3 = Color3.fromRGB(0, 200, 255)
 	codeTitle.Font = Enum.Font.GothamBold
 	codeTitle.TextSize = 14
@@ -2341,7 +2593,7 @@ safeRun(function()
 	codeStatus.Size = UDim2.new(1, 0, 0, 18)
 	codeStatus.Position = UDim2.new(0, 0, 1, -68)
 	codeStatus.BackgroundTransparency = 1
-	codeStatus.Text = "Готово • Символов: 0 / " .. tostring(MAX_CODE_CHARS)
+	codeStatus.Text = "0 / " .. tostring(MAX_CODE_CHARS)
 	codeStatus.TextColor3 = Color3.fromRGB(150, 205, 255)
 	codeStatus.Font = Enum.Font.Gotham
 	codeStatus.TextSize = 11
@@ -2370,7 +2622,7 @@ safeRun(function()
 	codeBox.ClearTextOnFocus = false
 	codeBox.TextXAlignment = Enum.TextXAlignment.Left
 	codeBox.TextYAlignment = Enum.TextYAlignment.Top
-	codeBox.PlaceholderText = "Вставь сюда крупный Lua-скрипт или loadstring (до 100 000 символов)..."
+	codeBox.PlaceholderText = "Lua / loadstring (<= 100000)"
 	codeBox.PlaceholderColor3 = Color3.fromRGB(130, 140, 175)
 	codeBox.Text = ""
 	codeBox.TextColor3 = Color3.new(1, 1, 1)
@@ -2390,10 +2642,10 @@ safeRun(function()
 		codeScroll.CanvasSize = UDim2.new(0, 0, 0, neededHeight + 10)
 
 		if wasTrimmed then
-			codeStatus.Text = string.format("Обрезано до %d символов (лимит превышен)", MAX_CODE_CHARS)
+			codeStatus.Text = string.format("%d / %d (MAX)", MAX_CODE_CHARS, MAX_CODE_CHARS)
 			codeStatus.TextColor3 = Color3.fromRGB(255, 200, 110)
 		else
-			codeStatus.Text = string.format("Символов: %d / %d • Строк: %d", charCount, MAX_CODE_CHARS, lineCount)
+			codeStatus.Text = string.format("%d / %d • L:%d", charCount, MAX_CODE_CHARS, lineCount)
 			codeStatus.TextColor3 = Color3.fromRGB(150, 205, 255)
 		end
 	end
@@ -2455,13 +2707,9 @@ safeRun(function()
 		Instance.new("UICorner", qBtn).CornerRadius = UDim.new(0, 6)
 		qBtn.MouseButton1Click:Connect(function()
 			if not item.code then
-				codeBox.Text = 'loadstring(game:HttpGet("ВСТАВЬ_ССЫЛКУ_EULEN"))()'
-				codeStatus.Text = "Eulen: вставь рабочую ссылку и нажми «Загрузить»"
-				codeStatus.TextColor3 = Color3.fromRGB(255, 200, 110)
+				codeBox.Text = 'loadstring(game:HttpGet("URL"))()'
 				return
 			end
-			codeStatus.Text = "Загружаем " .. item.label .. "..."
-			codeStatus.TextColor3 = Color3.fromRGB(140, 210, 255)
 			executeLuaCode(item.code, function(msg, isErr)
 				codeStatus.Text = item.label .. ": " .. msg
 				codeStatus.TextColor3 = isErr and Color3.fromRGB(255, 110, 110) or Color3.fromRGB(110, 255, 170)
@@ -2473,7 +2721,7 @@ safeRun(function()
 	execCodeBtn.Size = UDim2.new(0.48, -4, 0, 36)
 	execCodeBtn.Position = UDim2.new(0, 0, 1, -42)
 	execCodeBtn.BackgroundColor3 = Color3.fromRGB(0, 165, 115)
-	execCodeBtn.Text = "▶ Загрузить"
+	execCodeBtn.Text = tr("codeExec")
 	execCodeBtn.TextColor3 = Color3.new(1, 1, 1)
 	execCodeBtn.Font = Enum.Font.GothamBold
 	execCodeBtn.TextSize = 13
@@ -2482,12 +2730,9 @@ safeRun(function()
 	execCodeBtn.MouseButton1Click:Connect(function()
 		local rawText = codeBox.Text or ""
 		if rawText:gsub("%s+", "") == "" then
-			codeStatus.Text = "Код пустой"
-			codeStatus.TextColor3 = Color3.fromRGB(255, 120, 120)
+			codeStatus.Text = "0 / " .. tostring(MAX_CODE_CHARS)
 			return
 		end
-		codeStatus.Text = "Запуск (" .. tostring(#rawText) .. " симв.)..."
-		codeStatus.TextColor3 = Color3.fromRGB(140, 210, 255)
 		task.defer(function()
 			executeLuaCode(rawText, function(msg, isErr)
 				codeStatus.Text = msg
@@ -2500,7 +2745,7 @@ safeRun(function()
 	clearCodeBtn.Size = UDim2.new(0.48, -4, 0, 36)
 	clearCodeBtn.Position = UDim2.new(0.52, 4, 1, -42)
 	clearCodeBtn.BackgroundColor3 = Color3.fromRGB(65, 68, 92)
-	clearCodeBtn.Text = "🗑 Очистить"
+	clearCodeBtn.Text = tr("codeClear")
 	clearCodeBtn.TextColor3 = Color3.new(1, 1, 1)
 	clearCodeBtn.Font = Enum.Font.GothamBold
 	clearCodeBtn.TextSize = 13
@@ -2509,8 +2754,12 @@ safeRun(function()
 	clearCodeBtn.MouseButton1Click:Connect(function()
 		codeBox.Text = ""
 		refreshCodeMetrics(false)
-		codeStatus.Text = "Поле очищено • 0 / " .. tostring(MAX_CODE_CHARS)
-		codeStatus.TextColor3 = Color3.fromRGB(150, 205, 255)
+	end)
+
+	table.insert(langRefreshCallbacks, function()
+		codeTitle.Text = tr("codeTitle")
+		execCodeBtn.Text = tr("codeExec")
+		clearCodeBtn.Text = tr("codeClear")
 	end)
 end)
 
@@ -2522,7 +2771,7 @@ safeRun(function()
 
 	local searchHeader = Instance.new("TextLabel", pageSearch)
 	searchHeader.Size = UDim2.new(1, -132, 0, 26); searchHeader.BackgroundTransparency = 1
-	searchHeader.Text = "🔍 Поиск (scriptblox.com)"; searchHeader.TextColor3 = Color3.fromRGB(185, 145, 255)
+	searchHeader.Text = tr("searchTitle"); searchHeader.TextColor3 = Color3.fromRGB(185, 145, 255)
 	searchHeader.Font = Enum.Font.GothamBold; searchHeader.TextSize = 13; searchHeader.TextXAlignment = Enum.TextXAlignment.Left; searchHeader.TextTruncate = Enum.TextTruncate.AtEnd; searchHeader.ZIndex = 58
 
 	local prevPageBtn = Instance.new("TextButton", pageSearch)
@@ -2533,7 +2782,7 @@ safeRun(function()
 
 	local pageLbl = Instance.new("TextLabel", pageSearch)
 	pageLbl.Size = UDim2.new(0, 50, 0, 24); pageLbl.Position = UDim2.new(1, -88, 0, 1)
-	pageLbl.BackgroundTransparency = 1; pageLbl.Text = "Стр. 1"
+	pageLbl.BackgroundTransparency = 1; pageLbl.Text = "P.1"
 	pageLbl.TextColor3 = Color3.fromRGB(140, 210, 255); pageLbl.Font = Enum.Font.GothamBold; pageLbl.TextSize = 11; pageLbl.ZIndex = 59
 
 	local nextPageBtn = Instance.new("TextButton", pageSearch)
@@ -2544,22 +2793,28 @@ safeRun(function()
 
 	local searchInput = Instance.new("TextBox", pageSearch)
 	searchInput.Size = UDim2.new(1, -102, 0, 30); searchInput.Position = UDim2.new(0, 0, 0, 30)
-	searchInput.BackgroundColor3 = Color3.fromRGB(38, 42, 62); searchInput.PlaceholderText = "Введите название игры или скрипта..."
+	searchInput.BackgroundColor3 = Color3.fromRGB(38, 42, 62); searchInput.PlaceholderText = tr("searchPh")
 	searchInput.PlaceholderColor3 = Color3.fromRGB(145, 152, 188); searchInput.Text = ""
 	searchInput.TextColor3 = Color3.new(1, 1, 1); searchInput.Font = Enum.Font.Gotham; searchInput.TextSize = 12; searchInput.ClearTextOnFocus = false; searchInput.ZIndex = 58
 	Instance.new("UICorner", searchInput).CornerRadius = UDim.new(0, 7)
 
 	local searchGoBtn = Instance.new("TextButton", pageSearch)
 	searchGoBtn.Size = UDim2.new(0, 96, 0, 30); searchGoBtn.Position = UDim2.new(1, -96, 0, 30)
-	searchGoBtn.BackgroundColor3 = Color3.fromRGB(105, 65, 235); searchGoBtn.Text = "Найти"
+	searchGoBtn.BackgroundColor3 = Color3.fromRGB(105, 65, 235); searchGoBtn.Text = tr("searchBtn")
 	searchGoBtn.TextColor3 = Color3.new(1, 1, 1); searchGoBtn.Font = Enum.Font.GothamBold; searchGoBtn.TextSize = 12; searchGoBtn.ZIndex = 58
 	Instance.new("UICorner", searchGoBtn).CornerRadius = UDim.new(0, 7)
 
 	local searchStatus = Instance.new("TextLabel", pageSearch)
 	searchStatus.Size = UDim2.new(1, 0, 0, 20); searchStatus.Position = UDim2.new(0, 0, 0, 64)
-	searchStatus.BackgroundTransparency = 1; searchStatus.Text = "Введите запрос и нажмите «Найти» или Enter"
+	searchStatus.BackgroundTransparency = 1; searchStatus.Text = "scriptblox.com"
 	searchStatus.TextColor3 = Color3.fromRGB(140, 210, 255); searchStatus.Font = Enum.Font.Gotham; searchStatus.TextSize = 11
 	searchStatus.TextXAlignment = Enum.TextXAlignment.Left; searchStatus.ZIndex = 58
+
+	table.insert(langRefreshCallbacks, function()
+		searchHeader.Text = tr("searchTitle")
+		searchInput.PlaceholderText = tr("searchPh")
+		searchGoBtn.Text = tr("searchBtn")
+	end)
 
 	local foundScroll = Instance.new("ScrollingFrame", pageSearch)
 	foundScroll.Size = UDim2.new(1, 0, 1, -90); foundScroll.Position = UDim2.new(0, 0, 0, 88)
@@ -2576,7 +2831,7 @@ safeRun(function()
 			local rOk, rData = pcall(function() return reqFn({ Url = url, Method = "GET" }) end)
 			if rOk and type(rData) == "table" and type(rData.Body) == "string" and #rData.Body > 0 then return true, rData.Body end
 		end
-		return false, "HTTP недоступен в исполнителе"
+		return false, "HTTP error"
 	end
 
 	local function renderFound(items, pageNum)
@@ -2590,7 +2845,7 @@ safeRun(function()
 				card.BackgroundColor3 = Color3.fromRGB(30, 33, 52); card.BorderSizePixel = 0; card.ZIndex = 59
 				Instance.new("UICorner", card).CornerRadius = UDim.new(0, 7)
 
-				local titleTxt = tostring(item.title or "Без названия")
+				local titleTxt = tostring(item.title or "Script")
 				local gameTxt = (type(item.game) == "table" and tostring(item.game.name or "Roblox")) or "Roblox"
 
 				local nameLbl = Instance.new("TextLabel", card)
@@ -2605,59 +2860,51 @@ safeRun(function()
 
 				local saveBtn = Instance.new("TextButton", card)
 				saveBtn.Size = UDim2.new(0, 52, 0, 32); saveBtn.Position = UDim2.new(1, -136, 0.5, -16)
-				saveBtn.BackgroundColor3 = Color3.fromRGB(52, 58, 86); saveBtn.Text = "Дом"; saveBtn.TextColor3 = Color3.new(1, 1, 1)
-				saveBtn.Font = Enum.Font.GothamBold; saveBtn.TextSize = 11; saveBtn.ZIndex = 60
+				saveBtn.BackgroundColor3 = Color3.fromRGB(52, 58, 86); saveBtn.Text = "+"; saveBtn.TextColor3 = Color3.new(1, 1, 1)
+				saveBtn.Font = Enum.Font.GothamBold; saveBtn.TextSize = 13; saveBtn.ZIndex = 60
 				Instance.new("UICorner", saveBtn).CornerRadius = UDim.new(0, 6)
 
 				local runBtn = Instance.new("TextButton", card)
 				runBtn.Size = UDim2.new(0, 76, 0, 32); runBtn.Position = UDim2.new(1, -80, 0.5, -16)
-				runBtn.BackgroundColor3 = Color3.fromRGB(0, 165, 115); runBtn.Text = "Запуск"; runBtn.TextColor3 = Color3.new(1, 1, 1)
-				runBtn.Font = Enum.Font.GothamBold; runBtn.TextSize = 12; runBtn.ZIndex = 60
+				runBtn.BackgroundColor3 = Color3.fromRGB(0, 165, 115); runBtn.Text = "▶"; runBtn.TextColor3 = Color3.new(1, 1, 1)
+				runBtn.Font = Enum.Font.GothamBold; runBtn.TextSize = 13; runBtn.ZIndex = 60
 				Instance.new("UICorner", runBtn).CornerRadius = UDim.new(0, 6)
 
 				saveBtn.MouseButton1Click:Connect(function()
 					if addSavedScriptEntry(titleTxt, item.script) then
 						saveBtn.Text = "✓"
 						saveBtn.BackgroundColor3 = Color3.fromRGB(0, 155, 110)
-						searchStatus.Text = "Сохранено в Дом: " .. titleTxt:sub(1, 30)
-						searchStatus.TextColor3 = Color3.fromRGB(110, 255, 170)
-						if homeStatus then
-							homeStatus.Text = "Добавлено из Поиска: " .. titleTxt
-							homeStatus.TextColor3 = Color3.fromRGB(110, 255, 170)
-						end
 					end
 				end)
 
 				runBtn.MouseButton1Click:Connect(function()
 					executeLuaCode(item.script, function(msg, isErr)
-						searchStatus.Text = isErr and msg or ("Запущено: " .. titleTxt:sub(1, 32))
-						if not isErr then runBtn.Text = "✓ ОК"; runBtn.BackgroundColor3 = Color3.fromRGB(35, 125, 200) end
+						searchStatus.Text = isErr and msg or ("✓ " .. titleTxt:sub(1, 32))
+						if not isErr then runBtn.Text = "✓"; runBtn.BackgroundColor3 = Color3.fromRGB(35, 125, 200) end
 					end)
 				end)
 			end
 		end
 		foundScroll.CanvasSize = UDim2.new(0, 0, 0, count * 56 + 6)
 		foundScroll.CanvasPosition = Vector2.zero
-		pageLbl.Text = "Стр. " .. tostring(pageNum)
-		searchStatus.Text = (count == 0)
-			and ("На стр. " .. tostring(pageNum) .. " скрипты закончились")
-			or ("Стр. " .. tostring(pageNum) .. " • Найдено: " .. tostring(count))
+		pageLbl.Text = "P." .. tostring(pageNum)
+		searchStatus.Text = "P." .. tostring(pageNum) .. " • " .. tostring(count)
 	end
 
 	local function doSearch(queryText, pageNum)
 		local trimmed = tostring(queryText or ""):gsub("^%s+", ""):gsub("%s+$", "")
-		if trimmed == "" then searchStatus.Text = "Введите название игры или скрипта"; return end
+		if trimmed == "" then return end
 		local targetPage = math.max(1, tonumber(pageNum) or 1)
 		lastQuery = trimmed
 		currentPage = targetPage
 
-		searchStatus.Text = "Ищем на scriptblox.com (стр. " .. tostring(targetPage) .. ")..."
+		searchStatus.Text = "..."
 		local url = "https://scriptblox.com/api/script/search?q=" .. HttpService:UrlEncode(trimmed) .. "&max=" .. tostring(SEARCH_MAX_RESULTS) .. "&page=" .. tostring(targetPage)
 		local ok, body = httpGetSafe(url)
 		if not ok then searchStatus.Text = tostring(body):sub(1, 48); return end
 		local dOk, decoded = pcall(function() return HttpService:JSONDecode(body) end)
 		if not dOk or type(decoded) ~= "table" or type(decoded.result) ~= "table" or type(decoded.result.scripts) ~= "table" then
-			searchStatus.Text = "Не удалось разобрать ответ ScriptBlox"; return
+			searchStatus.Text = "JSON error"; return
 		end
 		renderFound(decoded.result.scripts, targetPage)
 	end
@@ -2678,17 +2925,17 @@ safeRun(function()
 	end)
 end)
 
--- ==================== ВКЛАДКА 5: СЕРВЕРЫ / НАСТРОЙКИ ====================
+-- ==================== ВКЛАДКА 5: СЕРВЕРЫ / НАСТРОЙКИ (С ВЫБОРОМ ЯЗЫКА) ====================
 safeRun(function()
 	local setScroll = Instance.new("ScrollingFrame", pageSettings)
 	setScroll.Size = UDim2.new(1, 0, 1, 0); setScroll.BackgroundTransparency = 1; setScroll.BorderSizePixel = 0; setScroll.ScrollBarThickness = 5
-	setScroll.CanvasSize = UDim2.new(0, 0, 0, 420); setScroll.ZIndex = 57
+	setScroll.CanvasSize = UDim2.new(0, 0, 0, 560); setScroll.ZIndex = 57
 	local setLayout = Instance.new("UIListLayout", setScroll)
 	setLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	setLayout.Padding = UDim.new(0, 8)
 
 	local function syncSettingsCanvas()
-		local totalH = 12
+		local totalH = 16
 		for _, child in ipairs(setScroll:GetChildren()) do
 			if child:IsA("GuiObject") and child.Visible then
 				totalH = totalH + child.Size.Y.Offset + 8
@@ -2699,40 +2946,95 @@ safeRun(function()
 
 	local srvStatus = Instance.new("TextLabel", setScroll)
 	srvStatus.Size = UDim2.new(1, -6, 0, 20); srvStatus.LayoutOrder = 1; srvStatus.BackgroundTransparency = 1
-	srvStatus.Text = "Сервер готов • PlaceId: " .. tostring(game.PlaceId); srvStatus.TextColor3 = Color3.fromRGB(140, 210, 255)
+	srvStatus.Text = tr("srvReady") .. tostring(game.PlaceId); srvStatus.TextColor3 = Color3.fromRGB(140, 210, 255)
 	srvStatus.Font = Enum.Font.Gotham; srvStatus.TextSize = 11; srvStatus.TextXAlignment = Enum.TextXAlignment.Left; srvStatus.TextTruncate = Enum.TextTruncate.AtEnd; srvStatus.ZIndex = 58
 
+	-- === БЛОК ВЫБОРА ЯЗЫКА: [Родной (На текущем языке)] ===
+	local langCard = Instance.new("Frame", setScroll)
+	langCard.Name = "LanguageCard"
+	langCard.Size = UDim2.new(1, -6, 0, 36 + (#LANGUAGES * 34))
+	langCard.LayoutOrder = 2
+	langCard.BackgroundColor3 = Color3.fromRGB(30, 33, 50)
+	langCard.BorderSizePixel = 0
+	langCard.ZIndex = 58
+	Instance.new("UICorner", langCard).CornerRadius = UDim.new(0, 8)
+	local langStroke = Instance.new("UIStroke", langCard)
+	langStroke.Color = Color3.fromRGB(0, 200, 255)
+	langStroke.Thickness = 1
+
+	local langTitleLbl = Instance.new("TextLabel", langCard)
+	langTitleLbl.Size = UDim2.new(1, -12, 0, 24)
+	langTitleLbl.Position = UDim2.new(0, 8, 0, 4)
+	langTitleLbl.BackgroundTransparency = 1
+	langTitleLbl.Text = tr("langSection")
+	langTitleLbl.TextColor3 = Color3.fromRGB(0, 200, 255)
+	langTitleLbl.Font = Enum.Font.GothamBold
+	langTitleLbl.TextSize = 12
+	langTitleLbl.TextXAlignment = Enum.TextXAlignment.Left
+	langTitleLbl.ZIndex = 59
+
+	local langButtons = {}
+	local function refreshLanguageUI()
+		langTitleLbl.Text = tr("langSection")
+		srvStatus.Text = tr("srvReady") .. tostring(game.PlaceId)
+		for _, entry in ipairs(langButtons) do
+			local isSelected = (entry.code == currentLang)
+			entry.btn.Text = formatLanguageOption(entry.data, currentLang)
+			entry.btn.BackgroundColor3 = isSelected and Color3.fromRGB(0, 155, 110) or Color3.fromRGB(45, 50, 72)
+			entry.btn.TextColor3 = isSelected and Color3.new(1, 1, 1) or Color3.fromRGB(210, 218, 245)
+		end
+	end
+
+	for idx, langData in ipairs(LANGUAGES) do
+		local lBtn = Instance.new("TextButton", langCard)
+		lBtn.Size = UDim2.new(1, -16, 0, 28)
+		lBtn.Position = UDim2.new(0, 8, 0, 28 + (idx - 1) * 33)
+		lBtn.Font = Enum.Font.GothamBold
+		lBtn.TextSize = 12
+		lBtn.ZIndex = 59
+		Instance.new("UICorner", lBtn).CornerRadius = UDim.new(0, 6)
+
+		table.insert(langButtons, { code = langData.code, data = langData, btn = lBtn })
+
+		lBtn.MouseButton1Click:Connect(function()
+			setLanguage(langData.code)
+			srvStatus.Text = tr("langChanged") .. formatLanguageOption(langData, currentLang)
+			srvStatus.TextColor3 = Color3.fromRGB(110, 255, 170)
+		end)
+	end
+
+	table.insert(langRefreshCallbacks, refreshLanguageUI)
+	refreshLanguageUI()
+
 	local curSrvCard = Instance.new("Frame", setScroll)
-	curSrvCard.Size = UDim2.new(1, -6, 0, 68); curSrvCard.LayoutOrder = 2; curSrvCard.BackgroundColor3 = Color3.fromRGB(30, 33, 50); curSrvCard.BorderSizePixel = 0; curSrvCard.ZIndex = 58
+	curSrvCard.Size = UDim2.new(1, -6, 0, 68); curSrvCard.LayoutOrder = 3; curSrvCard.BackgroundColor3 = Color3.fromRGB(30, 33, 50); curSrvCard.BorderSizePixel = 0; curSrvCard.ZIndex = 58
 	Instance.new("UICorner", curSrvCard).CornerRadius = UDim.new(0, 8)
 
-	local curJobText = (tostring(game.JobId) ~= "" and tostring(game.JobId)) or "Локальный / Студия"
+	local curJobText = (tostring(game.JobId) ~= "" and tostring(game.JobId)) or "Local / Studio"
 	local curSrvLbl = Instance.new("TextLabel", curSrvCard)
 	curSrvLbl.Size = UDim2.new(1, -12, 0, 22); curSrvLbl.Position = UDim2.new(0, 6, 0, 4); curSrvLbl.BackgroundTransparency = 1
-	curSrvLbl.Text = "🌐 Код текущего сервера: " .. curJobText; curSrvLbl.TextColor3 = Color3.new(1, 1, 1)
+	curSrvLbl.Text = "🌐 JobId: " .. curJobText; curSrvLbl.TextColor3 = Color3.new(1, 1, 1)
 	curSrvLbl.Font = Enum.Font.GothamBold; curSrvLbl.TextSize = 11; curSrvLbl.TextXAlignment = Enum.TextXAlignment.Left; curSrvLbl.TextTruncate = Enum.TextTruncate.AtEnd; curSrvLbl.ZIndex = 59
 
 	local copyJobBtn = Instance.new("TextButton", curSrvCard)
 	copyJobBtn.Size = UDim2.new(0.48, -4, 0, 28); copyJobBtn.Position = UDim2.new(0, 6, 0, 32)
-	copyJobBtn.BackgroundColor3 = Color3.fromRGB(45, 50, 72); copyJobBtn.Text = "📋 Копировать код"; copyJobBtn.TextColor3 = Color3.new(1, 1, 1)
+	copyJobBtn.BackgroundColor3 = Color3.fromRGB(45, 50, 72); copyJobBtn.Text = "📋 JobId"; copyJobBtn.TextColor3 = Color3.new(1, 1, 1)
 	copyJobBtn.Font = Enum.Font.GothamBold; copyJobBtn.TextSize = 11; copyJobBtn.ZIndex = 59
 	Instance.new("UICorner", copyJobBtn).CornerRadius = UDim.new(0, 6)
 
 	local rejoinBtn = Instance.new("TextButton", curSrvCard)
 	rejoinBtn.Size = UDim2.new(0.48, -4, 0, 28); rejoinBtn.Position = UDim2.new(0.52, -2, 0, 32)
-	rejoinBtn.BackgroundColor3 = Color3.fromRGB(52, 55, 74); rejoinBtn.Text = "🔄 Перезайти"; rejoinBtn.TextColor3 = Color3.new(1, 1, 1)
+	rejoinBtn.BackgroundColor3 = Color3.fromRGB(52, 55, 74); rejoinBtn.Text = "🔄 Rejoin"; rejoinBtn.TextColor3 = Color3.new(1, 1, 1)
 	rejoinBtn.Font = Enum.Font.GothamBold; rejoinBtn.TextSize = 11; rejoinBtn.ZIndex = 59
 	Instance.new("UICorner", rejoinBtn).CornerRadius = UDim.new(0, 6)
 
 	copyJobBtn.MouseButton1Click:Connect(function()
 		local jid = tostring(game.JobId or "")
-		if jid == "" then srvStatus.Text = "У этого сервера нет JobId"; srvStatus.TextColor3 = Color3.fromRGB(255, 120, 120); return end
-		if copyToClipboardSafe(jid) then srvStatus.Text = "Код сервера скопирован в буфер"; srvStatus.TextColor3 = Color3.fromRGB(110, 255, 170)
-		else srvStatus.Text = "Код: " .. jid; srvStatus.TextColor3 = Color3.fromRGB(140, 210, 255) end
+		if jid == "" then return end
+		if copyToClipboardSafe(jid) then srvStatus.Text = "✓ JobId"; srvStatus.TextColor3 = Color3.fromRGB(110, 255, 170) end
 	end)
 
 	rejoinBtn.MouseButton1Click:Connect(function()
-		srvStatus.Text = "Перезаходим на сервер..."; srvStatus.TextColor3 = Color3.fromRGB(140, 210, 255)
 		pcall(function()
 			if tostring(game.JobId) ~= "" then TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
 			else TeleportService:Teleport(game.PlaceId, player) end
@@ -2740,34 +3042,33 @@ safeRun(function()
 	end)
 
 	local hopCard = Instance.new("Frame", setScroll)
-	hopCard.Size = UDim2.new(1, -6, 0, 98); hopCard.LayoutOrder = 3; hopCard.BackgroundColor3 = Color3.fromRGB(30, 33, 50); hopCard.BorderSizePixel = 0; hopCard.ZIndex = 58
+	hopCard.Size = UDim2.new(1, -6, 0, 44); hopCard.LayoutOrder = 4; hopCard.BackgroundColor3 = Color3.fromRGB(30, 33, 50); hopCard.BorderSizePixel = 0; hopCard.ZIndex = 58
 	Instance.new("UICorner", hopCard).CornerRadius = UDim.new(0, 8)
 
-	local selectedRegion = "Авто"
-	local regions = { "Авто", "EU", "US", "ASIA" }
+	local selectedRegion = "Auto"
+	local regions = { "Auto", "EU", "US", "ASIA" }
 	local regIndex = 1
 
 	local regCycleBtn = Instance.new("TextButton", hopCard)
 	regCycleBtn.Size = UDim2.new(0.42, -4, 0, 28); regCycleBtn.Position = UDim2.new(0, 6, 0, 8)
-	regCycleBtn.BackgroundColor3 = Color3.fromRGB(48, 52, 76); regCycleBtn.Text = "🌍 Реджон: Авто"; regCycleBtn.TextColor3 = Color3.fromRGB(0, 200, 255)
+	regCycleBtn.BackgroundColor3 = Color3.fromRGB(48, 52, 76); regCycleBtn.Text = tr("regionPrefix") .. selectedRegion; regCycleBtn.TextColor3 = Color3.fromRGB(0, 200, 255)
 	regCycleBtn.Font = Enum.Font.GothamBold; regCycleBtn.TextSize = 11; regCycleBtn.ZIndex = 59
 	Instance.new("UICorner", regCycleBtn).CornerRadius = UDim.new(0, 6)
 	regCycleBtn.MouseButton1Click:Connect(function()
 		regIndex = (regIndex % #regions) + 1; selectedRegion = regions[regIndex]
-		regCycleBtn.Text = "🌍 Реджон: " .. selectedRegion
-		srvStatus.Text = "Выбран редджон: " .. selectedRegion; srvStatus.TextColor3 = Color3.fromRGB(140, 210, 255)
+		regCycleBtn.Text = tr("regionPrefix") .. selectedRegion
 	end)
 
 	local serverHopBtn = Instance.new("TextButton", hopCard)
 	serverHopBtn.Size = UDim2.new(0.56, -4, 0, 28); serverHopBtn.Position = UDim2.new(0.43, 0, 0, 8)
-	serverHopBtn.BackgroundColor3 = Color3.fromRGB(0, 155, 110); serverHopBtn.Text = "⚡ Server Hop"; serverHopBtn.TextColor3 = Color3.new(1, 1, 1)
+	serverHopBtn.BackgroundColor3 = Color3.fromRGB(0, 155, 110); serverHopBtn.Text = tr("srvHop"); serverHopBtn.TextColor3 = Color3.new(1, 1, 1)
 	serverHopBtn.Font = Enum.Font.GothamBold; serverHopBtn.TextSize = 12; serverHopBtn.ZIndex = 59
 	Instance.new("UICorner", serverHopBtn).CornerRadius = UDim.new(0, 6)
 
-	local hopHintLbl = Instance.new("TextLabel", hopCard)
-	hopHintLbl.Size = UDim2.new(1, -12, 0, 48); hopHintLbl.Position = UDim2.new(0, 6, 0, 42); hopHintLbl.BackgroundTransparency = 1
-	hopHintLbl.Text = "Подбирает свободный сервер текущей игры (с учётом выбранного редджона при наличии списка серверов)."
-	hopHintLbl.TextColor3 = Color3.fromRGB(155, 165, 205); hopHintLbl.Font = Enum.Font.Gotham; hopHintLbl.TextSize = 11; hopHintLbl.TextWrapped = true; hopHintLbl.TextXAlignment = Enum.TextXAlignment.Left; hopHintLbl.ZIndex = 59
+	table.insert(langRefreshCallbacks, function()
+		regCycleBtn.Text = tr("regionPrefix") .. selectedRegion
+		serverHopBtn.Text = tr("srvHop")
+	end)
 
 	local function pickServerFromList(servers)
 		local candidates = {}
@@ -2779,7 +3080,7 @@ safeRun(function()
 			end
 		end
 		if #candidates == 0 then return nil end
-		if selectedRegion ~= "Авто" then
+		if selectedRegion ~= "Auto" then
 			local regionMatches = {}
 			local target = string.lower(selectedRegion)
 			for _, s in ipairs(candidates) do
@@ -2792,7 +3093,6 @@ safeRun(function()
 	end
 
 	serverHopBtn.MouseButton1Click:Connect(function()
-		srvStatus.Text = "Ищем сервер (" .. selectedRegion .. ")..."; srvStatus.TextColor3 = Color3.fromRGB(140, 210, 255)
 		local url = "https://games.roblox.com/v1/games/" .. tostring(game.PlaceId) .. "/servers/Public?sortOrder=Asc&limit=100"
 		local ok, body = pcall(function() return game:HttpGet(url) end)
 		if ok and type(body) == "string" and #body > 0 then
@@ -2800,94 +3100,78 @@ safeRun(function()
 			if dOk and type(decoded) == "table" and type(decoded.data) == "table" then
 				local targetJobId = pickServerFromList(decoded.data)
 				if targetJobId then
-					srvStatus.Text = "Телепорт на сервер: " .. targetJobId:sub(1, 14) .. "..."; srvStatus.TextColor3 = Color3.fromRGB(110, 255, 170)
 					pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, targetJobId, player) end)
 					return
 				end
 			end
 		end
-		srvStatus.Text = "Список серверов недоступен, пробуем обычный телепорт..."
 		pcall(function() TeleportService:Teleport(game.PlaceId, player) end)
 	end)
 
 	local codeJoinCard = Instance.new("Frame", setScroll)
-	codeJoinCard.Size = UDim2.new(1, -6, 0, 104); codeJoinCard.LayoutOrder = 4; codeJoinCard.BackgroundColor3 = Color3.fromRGB(28, 32, 48); codeJoinCard.BorderSizePixel = 0; codeJoinCard.ZIndex = 58
+	codeJoinCard.Size = UDim2.new(1, -6, 0, 72); codeJoinCard.LayoutOrder = 5; codeJoinCard.BackgroundColor3 = Color3.fromRGB(28, 32, 48); codeJoinCard.BorderSizePixel = 0; codeJoinCard.ZIndex = 58
 	Instance.new("UICorner", codeJoinCard).CornerRadius = UDim.new(0, 8)
 	local joinStroke = Instance.new("UIStroke", codeJoinCard); joinStroke.Color = Color3.fromRGB(0, 200, 255); joinStroke.Thickness = 1
 
-	local codeJoinTitle = Instance.new("TextLabel", codeJoinCard)
-	codeJoinTitle.Size = UDim2.new(1, -12, 0, 22); codeJoinTitle.Position = UDim2.new(0, 6, 0, 4); codeJoinTitle.BackgroundTransparency = 1
-	codeJoinTitle.Text = "🔑 Вход по коду сервера (только текущая игра)"; codeJoinTitle.TextColor3 = Color3.fromRGB(0, 200, 255)
-	codeJoinTitle.Font = Enum.Font.GothamBold; codeJoinTitle.TextSize = 12; codeJoinTitle.TextXAlignment = Enum.TextXAlignment.Left; codeJoinTitle.ZIndex = 59
-
 	local serverCodeInp = Instance.new("TextBox", codeJoinCard)
-	serverCodeInp.Size = UDim2.new(1, -12, 0, 30); serverCodeInp.Position = UDim2.new(0, 6, 0, 28)
+	serverCodeInp.Size = UDim2.new(1, -12, 0, 28); serverCodeInp.Position = UDim2.new(0, 6, 0, 6)
 	serverCodeInp.BackgroundColor3 = Color3.fromRGB(42, 46, 68); serverCodeInp.BorderSizePixel = 0
-	serverCodeInp.PlaceholderText = "Введи код сервера (JobId)..."; serverCodeInp.PlaceholderColor3 = Color3.fromRGB(145, 155, 195)
+	serverCodeInp.PlaceholderText = "JobId..."; serverCodeInp.PlaceholderColor3 = Color3.fromRGB(145, 155, 195)
 	serverCodeInp.Text = ""; serverCodeInp.TextColor3 = Color3.new(1, 1, 1); serverCodeInp.Font = Enum.Font.Code; serverCodeInp.TextSize = 12; serverCodeInp.ClearTextOnFocus = false; serverCodeInp.ZIndex = 59
 	Instance.new("UICorner", serverCodeInp).CornerRadius = UDim.new(0, 6)
 
 	local joinByCodeBtn = Instance.new("TextButton", codeJoinCard)
-	joinByCodeBtn.Size = UDim2.new(1, -12, 0, 32); joinByCodeBtn.Position = UDim2.new(0, 6, 0, 64)
-	joinByCodeBtn.BackgroundColor3 = Color3.fromRGB(0, 145, 215); joinByCodeBtn.Text = "🚀 Войти по коду сервера"; joinByCodeBtn.TextColor3 = Color3.new(1, 1, 1)
+	joinByCodeBtn.Size = UDim2.new(1, -12, 0, 28); joinByCodeBtn.Position = UDim2.new(0, 6, 0, 38)
+	joinByCodeBtn.BackgroundColor3 = Color3.fromRGB(0, 145, 215); joinByCodeBtn.Text = "🚀 JobId"; joinByCodeBtn.TextColor3 = Color3.new(1, 1, 1)
 	joinByCodeBtn.Font = Enum.Font.GothamBold; joinByCodeBtn.TextSize = 12; joinByCodeBtn.ZIndex = 59
 	Instance.new("UICorner", joinByCodeBtn).CornerRadius = UDim.new(0, 7)
 
 	joinByCodeBtn.MouseButton1Click:Connect(function()
 		local rawCode = tostring(serverCodeInp.Text or ""):gsub("^%s+", ""):gsub("%s+$", "")
-		if rawCode == "" then srvStatus.Text = "Сначала введи код сервера"; srvStatus.TextColor3 = Color3.fromRGB(255, 120, 120); return end
-		srvStatus.Text = "Телепортируем на сервер в текущей игре..."; srvStatus.TextColor3 = Color3.fromRGB(140, 210, 255)
-		local ok, err = pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, rawCode, player) end)
-		if not ok then srvStatus.Text = "Ошибка входа: " .. tostring(err):sub(1, 38); srvStatus.TextColor3 = Color3.fromRGB(255, 110, 110) end
+		if rawCode == "" then return end
+		pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, rawCode, player) end)
 	end)
 
 	local copyFullLuaBtn = Instance.new("TextButton", setScroll)
 	copyFullLuaBtn.Name = "CopyFullLuaBtn"
-	copyFullLuaBtn.Size = UDim2.new(1, -6, 0, 38); copyFullLuaBtn.LayoutOrder = 5
+	copyFullLuaBtn.Size = UDim2.new(1, -6, 0, 36); copyFullLuaBtn.LayoutOrder = 6
 	copyFullLuaBtn.BackgroundColor3 = Color3.fromRGB(105, 65, 235); copyFullLuaBtn.BorderSizePixel = 0
-	copyFullLuaBtn.Text = "📋 Копировать Lua-код"; copyFullLuaBtn.TextColor3 = Color3.new(1, 1, 1)
+	copyFullLuaBtn.Text = tr("copyLua"); copyFullLuaBtn.TextColor3 = Color3.new(1, 1, 1)
 	copyFullLuaBtn.Font = Enum.Font.GothamBold; copyFullLuaBtn.TextSize = 13; copyFullLuaBtn.ZIndex = 59
 	Instance.new("UICorner", copyFullLuaBtn).CornerRadius = UDim.new(0, 8)
 
 	copyFullLuaBtn.MouseButton1Click:Connect(function()
 		local payload = _G.__VrablovFullLuaCode or ""
-		if payload == "" then
-			srvStatus.Text = "Исходный Lua-код недоступен"
-			srvStatus.TextColor3 = Color3.fromRGB(255, 120, 120)
-			return
-		end
-		if copyToClipboardSafe(payload) then
-			srvStatus.Text = "Весь Lua-код скрипта скопирован в буфер!"
-			srvStatus.TextColor3 = Color3.fromRGB(110, 255, 170)
-			copyFullLuaBtn.Text = "✓ Lua-код скопирован"
-		else
-			srvStatus.Text = "Буфер обмена недоступен в исполнителе"
-			srvStatus.TextColor3 = Color3.fromRGB(255, 120, 120)
+		if payload ~= "" and copyToClipboardSafe(payload) then
+			copyFullLuaBtn.Text = tr("copiedLua")
 		end
 	end)
 
 	local autoExecState = isAutoExecEnabled()
 	local autoExecBtn = Instance.new("TextButton", setScroll)
 	autoExecBtn.Name = "AutoExecToggleBtn"
-	autoExecBtn.Size = UDim2.new(1, -6, 0, 36); autoExecBtn.LayoutOrder = 6
+	autoExecBtn.Size = UDim2.new(1, -6, 0, 36); autoExecBtn.LayoutOrder = 7
 	autoExecBtn.BorderSizePixel = 0
 	autoExecBtn.TextColor3 = Color3.new(1, 1, 1)
 	autoExecBtn.Font = Enum.Font.GothamBold; autoExecBtn.TextSize = 12; autoExecBtn.ZIndex = 59
 	Instance.new("UICorner", autoExecBtn).CornerRadius = UDim.new(0, 8)
 
 	local function refreshAutoExecBtn()
-		autoExecBtn.Text = autoExecState and "🚀 Автозагрузка во всех играх: Вкл" or "🚀 Автозагрузка во всех играх: Выкл"
+		autoExecBtn.Text = autoExecState and tr("autoExecOn") or tr("autoExecOff")
 		autoExecBtn.BackgroundColor3 = autoExecState and Color3.fromRGB(0, 155, 110) or Color3.fromRGB(65, 68, 92)
 	end
 	refreshAutoExecBtn()
 	syncAutoExec(autoExecState)
 
+	table.insert(langRefreshCallbacks, function()
+		copyFullLuaBtn.Text = tr("copyLua")
+		refreshAutoExecBtn()
+	end)
+
 	autoExecBtn.MouseButton1Click:Connect(function()
 		autoExecState = not autoExecState
 		refreshAutoExecBtn()
 		syncAutoExec(autoExecState)
-		srvStatus.Text = autoExecState and "Автозагрузка включена (autoexec + телепорты)" or "Автозагрузка отключена"
-		srvStatus.TextColor3 = autoExecState and Color3.fromRGB(110, 255, 170) or Color3.fromRGB(255, 200, 110)
 	end)
 
 	syncSettingsCanvas()
