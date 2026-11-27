@@ -1,4 +1,4 @@
--- Vrablov Hub V2 | 10 языков [Родной (На текущем языке)] + автосохранение языка + функции планшет-версии (без Anti-Kill, фикс Noclip, гравитация)
+-- Vrablov Hub V2 | Следовать сзади цели + 10 языков [Родной (На текущем языке)] + функции планшет-версии (без Anti-Kill, фикс Noclip, гравитация)
 local FULL_HUB_LUA_CODE = [==[
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -167,6 +167,8 @@ local TRANSLATIONS = {
 		holdOn = "🔒 Hold: ON",
 		aimOff = "🎯 Aimbot [ OFF ]",
 		aimOn = "🎯 Aimbot [ ON ]",
+		followBack = "🧲 Stick Behind Target",
+		followDistLbl = "🧲 Distance Behind (studs)",
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Infinite Jump",
@@ -223,6 +225,8 @@ local TRANSLATIONS = {
 		holdOn = "🔒 Держать: Вкл",
 		aimOff = "🎯 Аимбот [ OFF ]",
 		aimOn = "🎯 Аимбот [ ON ]",
+		followBack = "🧲 Следовать сзади цели",
+		followDistLbl = "🧲 Дистанция сзади (studs)",
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Infinite Jump",
@@ -279,6 +283,8 @@ local TRANSLATIONS = {
 		holdOn = "🔒 固定: オン",
 		aimOff = "🎯 エイムボット [ OFF ]",
 		aimOn = "🎯 エイムボット [ ON ]",
+		followBack = "🧲 ターゲットの背後に追従",
+		followDistLbl = "🧲 背後距離 (studs)",
 		noclip = "🚫 通り抜け (Noclip)",
 		fly = "✈ 飛行 (Fly)",
 		infJump = "🦘 無限ジャンプ",
@@ -335,6 +341,8 @@ local TRANSLATIONS = {
 		holdOn = "🔒 Fijar: ON",
 		aimOff = "🎯 Aimbot [ OFF ]",
 		aimOn = "🎯 Aimbot [ ON ]",
+		followBack = "🧲 Seguir Detrás",
+		followDistLbl = "🧲 Distancia Atrás (studs)",
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Salto Infinito",
@@ -391,6 +399,8 @@ local TRANSLATIONS = {
 		holdOn = "🔒 Fixer : ON",
 		aimOff = "🎯 Aimbot [ OFF ]",
 		aimOn = "🎯 Aimbot [ ON ]",
+		followBack = "🧲 Suivre Derrière",
+		followDistLbl = "🧲 Distance Derrière (studs)",
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Saut Infini",
@@ -447,6 +457,8 @@ local TRANSLATIONS = {
 		holdOn = "🔒 Halten: AN",
 		aimOff = "🎯 Aimbot [ OFF ]",
 		aimOn = "🎯 Aimbot [ ON ]",
+		followBack = "🧲 Hinter Ziel Bleiben",
+		followDistLbl = "🧲 Abstand Hinten (studs)",
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Unendlich Sprung",
@@ -503,6 +515,8 @@ local TRANSLATIONS = {
 		holdOn = "🔒 锁定重力: 开",
 		aimOff = "🎯 自瞄 [ OFF ]",
 		aimOn = "🎯 自瞄 [ ON ]",
+		followBack = "🧲 紧跟目标身后",
+		followDistLbl = "🧲 身后距离 (studs)",
 		noclip = "🚫 穿墙 (Noclip)",
 		fly = "✈ 飞行 (Fly)",
 		infJump = "🦘 无限跳跃",
@@ -559,6 +573,8 @@ local TRANSLATIONS = {
 		holdOn = "🔒 중력 고정: 켬",
 		aimOff = "🎯 에임봇 [ OFF ]",
 		aimOn = "🎯 에임봇 [ ON ]",
+		followBack = "🧲 타겟 뒤 추적",
+		followDistLbl = "🧲 뒤쪽 거리 (studs)",
 		noclip = "🚫 노클립",
 		fly = "✈ 비행 (Fly)",
 		infJump = "🦘 무한 점프",
@@ -615,6 +631,8 @@ local TRANSLATIONS = {
 		holdOn = "🔒 Fixar: ON",
 		aimOff = "🎯 Aimbot [ OFF ]",
 		aimOn = "🎯 Aimbot [ ON ]",
+		followBack = "🧲 Seguir Atrás",
+		followDistLbl = "🧲 Distância Atrás (studs)",
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Pulo Infinito",
@@ -671,6 +689,8 @@ local TRANSLATIONS = {
 		holdOn = "🔒 تثبيت: تشغيل",
 		aimOff = "🎯 Aimbot [ OFF ]",
 		aimOn = "🎯 Aimbot [ ON ]",
+		followBack = "🧲 البقاء خلف الهدف",
+		followDistLbl = "🧲 المسافة للخلف (studs)",
 		noclip = "🚫 اختراق (Noclip)",
 		fly = "✈ طيران (Fly)",
 		infJump = "🦘 قفز لانهائي",
@@ -967,6 +987,8 @@ local fakeHeadlessOn = false
 local wallHopOn = false
 local espOn = false
 local fullbrightOn = false
+local followBackOn = false
+local followBackDist = 3
 local speedValue = 16
 local flySpeedValue = 50
 local teleportStuds = 2
@@ -1074,6 +1096,7 @@ local stopFlyFn, stopWallHopFn, clearESPFn, toggleFullbrightFn, cleanupEmoteGuiF
 
 local function cleanupHub()
 	aimOn = false
+	followBackOn = false
 	holdGrav = false
 	gravVal = nil
 	noclipOn = false
@@ -1262,7 +1285,7 @@ safeRun(function()
 	Scroll.BackgroundTransparency = 1
 	Scroll.BorderSizePixel = 0
 	Scroll.ScrollBarThickness = 5
-	Scroll.CanvasSize = UDim2.new(0, 0, 0, 1750)
+	Scroll.CanvasSize = UDim2.new(0, 0, 0, 1860)
 	Scroll.ZIndex = 57
 	Scroll.Parent = pageScript
 
@@ -1738,6 +1761,27 @@ safeRun(function()
 	Players.PlayerRemoving:Connect(function(p) if selPlr == p then selPlr = nil; mode = mode or "Closest" end; if drop.Visible then fillPlrs() end end)
 	fillPlrs()
 
+	-- === 🧲 СЛЕДОВАТЬ СЗАДИ ЦЕЛИ (пока включено — держится сзади; при выключении — перестаёт) ===
+	makeToggleRow("followBack", 3, false, function(state)
+		followBackOn = state
+		if not state and player.Character then
+			local hrp = player.Character:FindFirstChild("HumanoidRootPart")
+			if hrp and hrp:IsA("BasePart") then
+				hrp.AssemblyLinearVelocity = Vector3.zero
+				hrp.AssemblyAngularVelocity = Vector3.zero
+			end
+		end
+	end)
+
+	makeNumberBoxRow("followDistLbl", 3, 4, function(value)
+		local num = tonumber(value)
+		if num and num >= 0 and num <= 100 then
+			followBackDist = num
+		else
+			followBackDist = 3
+		end
+	end)
+
 	miniBtn = Instance.new("TextButton", ScreenGui)
 	miniBtn.Size = UDim2.new(0, 44, 0, 44)
 	miniBtn.Position = UDim2.new(0.5, -22, 0.5, -22)
@@ -1759,14 +1803,14 @@ safeRun(function()
 	end)
 
 	local addMiniBtn = Instance.new("TextButton", Scroll)
-	addMiniBtn.Size = UDim2.new(1, -6, 0, 34); addMiniBtn.LayoutOrder = 4
+	addMiniBtn.Size = UDim2.new(1, -6, 0, 34); addMiniBtn.LayoutOrder = 5
 	addMiniBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 65); addMiniBtn.Text = tr("addMini")
 	addMiniBtn.TextColor3 = Color3.fromRGB(0, 200, 255); addMiniBtn.Font = Enum.Font.GothamBold; addMiniBtn.TextSize = 12
 	addMiniBtn.TextWrapped = true; addMiniBtn.ZIndex = 59
 	Instance.new("UICorner", addMiniBtn).CornerRadius = UDim.new(0, 8)
 
 	local pickHolder = Instance.new("Frame", Scroll)
-	pickHolder.Size = UDim2.new(1, -6, 0, 68); pickHolder.LayoutOrder = 5
+	pickHolder.Size = UDim2.new(1, -6, 0, 68); pickHolder.LayoutOrder = 6
 	pickHolder.BackgroundColor3 = Color3.fromRGB(28, 28, 38); pickHolder.Visible = false; pickHolder.ZIndex = 58
 	Instance.new("UICorner", pickHolder).CornerRadius = UDim.new(0, 8)
 
@@ -1809,12 +1853,13 @@ safeRun(function()
 
 	-- === 🛠 ПОЧИНИТЬ ДВИЖЕНИЕ ===
 	local fixMoveBtn = Instance.new("TextButton", Scroll)
-	fixMoveBtn.Size = UDim2.new(1, -6, 0, 34); fixMoveBtn.LayoutOrder = 6
+	fixMoveBtn.Size = UDim2.new(1, -6, 0, 34); fixMoveBtn.LayoutOrder = 7
 	fixMoveBtn.BackgroundColor3 = Color3.fromRGB(45, 95, 70); fixMoveBtn.Text = tr("fixMove")
 	fixMoveBtn.TextColor3 = Color3.new(1, 1, 1); fixMoveBtn.Font = Enum.Font.GothamBold; fixMoveBtn.TextSize = 12; fixMoveBtn.ZIndex = 59
 	Instance.new("UICorner", fixMoveBtn).CornerRadius = UDim.new(0, 8)
 	table.insert(langRefreshCallbacks, function() fixMoveBtn.Text = tr("fixMove") end)
 	fixMoveBtn.MouseButton1Click:Connect(function()
+		followBackOn = false
 		local char = player.Character
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -1826,7 +1871,7 @@ safeRun(function()
 	end)
 
 	-- === NOCLIP ===
-	makeToggleRow("noclip", 7, false, function(state)
+	makeToggleRow("noclip", 8, false, function(state)
 		noclipOn = state
 		if state then applyNoclip() else removeNoclip() end
 	end)
@@ -1924,13 +1969,13 @@ safeRun(function()
 	end
 	stopFlyFn = stopFly
 
-	makeToggleRow("fly", 8, false, function(state)
+	makeToggleRow("fly", 9, false, function(state)
 		flyOn = state
 		if state then startFly() else stopFly() end
 	end)
 
 	-- === INFINITE JUMP & ANTI-JUMP ===
-	makeToggleRow("infJump", 9, false, function(state)
+	makeToggleRow("infJump", 10, false, function(state)
 		infJumpOn = state
 	end)
 
@@ -1963,7 +2008,7 @@ safeRun(function()
 		end
 	end
 
-	makeToggleRow("antiJump", 10, false, function(state)
+	makeToggleRow("antiJump", 11, false, function(state)
 		antiJumpOn = state
 		if state then enableAntiJump() else disableAntiJump() end
 	end)
@@ -1991,7 +2036,7 @@ safeRun(function()
 		end
 	end
 
-	makeToggleRow("fakeHead", 11, false, function(state)
+	makeToggleRow("fakeHead", 12, false, function(state)
 		fakeHeadlessOn = state
 		if state then enableFakeHeadless() else disableFakeHeadless() end
 	end)
@@ -2065,7 +2110,7 @@ safeRun(function()
 	end
 	stopWallHopFn = stopWallHop
 
-	makeToggleRow("wallhop", 12, false, function(state)
+	makeToggleRow("wallhop", 13, false, function(state)
 		wallHopOn = state
 		if state then startWallHop() else stopWallHop() end
 	end)
@@ -2095,7 +2140,7 @@ safeRun(function()
 	end
 	clearESPFn = clearESP
 
-	makeToggleRow("esp", 13, false, function(state)
+	makeToggleRow("esp", 14, false, function(state)
 		espOn = state
 		if state then
 			clearESP()
@@ -2123,13 +2168,13 @@ safeRun(function()
 	end
 	toggleFullbrightFn = toggleFullbright
 
-	makeToggleRow("fullbright", 14, false, function(state)
+	makeToggleRow("fullbright", 15, false, function(state)
 		fullbrightOn = state
 		toggleFullbright(state)
 	end)
 
 	-- === SPEED & FLY SPEED ===
-	makeNumberBoxRow("speedLbl", 16, 15, function(value)
+	makeNumberBoxRow("speedLbl", 16, 16, function(value)
 		speedValue = value
 		if player.Character then
 			local hum = player.Character:FindFirstChildOfClass("Humanoid")
@@ -2137,14 +2182,14 @@ safeRun(function()
 		end
 	end)
 
-	makeNumberBoxRow("flySpeedLbl", 50, 16, function(value)
+	makeNumberBoxRow("flySpeedLbl", 50, 17, function(value)
 		flySpeedValue = value
 	end)
 
 	-- === 🧬 МОРФ В ИГРОКА (+АНИМАЦИИ) ===
 	local morphHolder = Instance.new("Frame", Scroll)
 	morphHolder.Size = UDim2.new(1, -6, 0, 102)
-	morphHolder.LayoutOrder = 17
+	morphHolder.LayoutOrder = 18
 	morphHolder.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
 	morphHolder.ZIndex = 58
 	Instance.new("UICorner", morphHolder).CornerRadius = UDim.new(0, 8)
@@ -2360,7 +2405,7 @@ safeRun(function()
 	-- === 🌀 STUDS ДЛЯ ТЕЛЕПОРТА + ТЕЛЕПОРТ ВПЕРЁД ===
 	local tpHolder = Instance.new("Frame", Scroll)
 	tpHolder.Size = UDim2.new(1, -6, 0, 58)
-	tpHolder.LayoutOrder = 18
+	tpHolder.LayoutOrder = 19
 	tpHolder.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
 	tpHolder.ZIndex = 58
 	Instance.new("UICorner", tpHolder).CornerRadius = UDim.new(0, 8)
@@ -2402,7 +2447,7 @@ safeRun(function()
 
 	local tpBtn = Instance.new("TextButton", Scroll)
 	tpBtn.Size = UDim2.new(1, -6, 0, 36)
-	tpBtn.LayoutOrder = 19
+	tpBtn.LayoutOrder = 20
 	tpBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
 	tpBtn.Text = tr("tpBtn")
 	tpBtn.TextColor3 = Color3.fromRGB(0, 200, 255)
@@ -2422,7 +2467,7 @@ safeRun(function()
 	-- === 💥 ЛАГ (1 СЕК) ===
 	local lagBtn = Instance.new("TextButton", Scroll)
 	lagBtn.Size = UDim2.new(1, -6, 0, 36)
-	lagBtn.LayoutOrder = 20
+	lagBtn.LayoutOrder = 21
 	lagBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
 	lagBtn.Text = tr("lagBtn")
 	lagBtn.TextColor3 = Color3.fromRGB(180, 0, 255)
@@ -2569,6 +2614,7 @@ safeRun(function()
 	CloseEmoteBtn.TextColor3 = Color3.new(1, 1, 1)
 	CloseEmoteBtn.Font = Enum.Font.GothamBold
 	CloseEmoteBtn.TextSize = 14
+	EmoteFrame.ZIndex = 220
 	CloseEmoteBtn.ZIndex = 222
 	Instance.new("UICorner", CloseEmoteBtn).CornerRadius = UDim.new(1, 0)
 
@@ -2795,7 +2841,7 @@ safeRun(function()
 		pcall(function() EmoteBtn:Destroy() end)
 	end
 
-	makeToggleRow("emoteToggle", 21, false, function(state)
+	makeToggleRow("emoteToggle", 22, false, function(state)
 		EmoteBtn.Visible = state
 		if not state then
 			EmoteFrame.Visible = false
@@ -2883,7 +2929,7 @@ safeRun(function()
 		end
 	end)
 
-	-- === АИМБОТ RENDERSTEPPED ===
+	-- === АИМБОТ + СЛЕДОВАНИЕ СЗАДИ ЦЕЛИ RENDERSTEPPED ===
 	local function partOf(p)
 		if not p or not p.Character then return nil end
 		local h = p.Character:FindFirstChildOfClass("Humanoid")
@@ -2891,29 +2937,73 @@ safeRun(function()
 		return p.Character:FindFirstChild("Head") or p.Character:FindFirstChild("HumanoidRootPart")
 	end
 
-	_G.VrablovAimConn = RunService.RenderStepped:Connect(function(dt)
-		if not aimOn then return end
-		local cam = workspace.CurrentCamera; if not cam then return end
-		local pt
-		if locked() then pt = partOf(selPlr)
-		elseif mode then
-			local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-			local orig = r and r.Position or cam.CFrame.Position
-			local arr = {}
-			for _, p in ipairs(Players:GetPlayers()) do
-				local x = partOf(p); if p ~= player and x then table.insert(arr, {p=p, x=x, d=(x.Position - orig).Magnitude}) end
-			end
-			if #arr > 0 then
-				if mode == "Closest" then table.sort(arr, function(a,b) return a.d < b.d end); pt = arr[1].x
-				elseif mode == "Farthest" then table.sort(arr, function(a,b) return a.d > b.d end); pt = arr[1].x
-				elseif mode == "Random" then
-					randTimer = randTimer - dt
-					if not partOf(randPlr) or randTimer <= 0 then randPlr = arr[math.random(1, #arr)].p; randTimer = 2.5 end
-					pt = partOf(randPlr)
-				end
+	local function rootOf(p)
+		if not p or not p.Character then return nil end
+		local h = p.Character:FindFirstChildOfClass("Humanoid")
+		if not h or h.Health <= 0 then return nil end
+		return p.Character:FindFirstChild("HumanoidRootPart")
+	end
+
+	local function resolveTargetPlayer(dt)
+		if locked() then
+			return selPlr
+		end
+		local cam = workspace.CurrentCamera
+		local myHRP = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local orig = (myHRP and myHRP.Position) or (cam and cam.CFrame.Position) or Vector3.zero
+		local arr = {}
+		for _, p in ipairs(Players:GetPlayers()) do
+			local r = rootOf(p)
+			if p ~= player and r then
+				table.insert(arr, {
+					p = p,
+					r = r,
+					pt = partOf(p),
+					d = (r.Position - orig).Magnitude
+				})
 			end
 		end
-		if pt then cam.CFrame = CFrame.new(cam.CFrame.Position, pt.Position) end
+		if #arr == 0 then return nil end
+		local activeMode = mode or "Closest"
+		if activeMode == "Closest" then
+			table.sort(arr, function(a, b) return a.d < b.d end)
+			return arr[1].p
+		elseif activeMode == "Farthest" then
+			table.sort(arr, function(a, b) return a.d > b.d end)
+			return arr[1].p
+		elseif activeMode == "Random" then
+			randTimer = randTimer - dt
+			if not rootOf(randPlr) or randTimer <= 0 then
+				randPlr = arr[math.random(1, #arr)].p
+				randTimer = 2.5
+			end
+			return randPlr
+		end
+		return arr[1].p
+	end
+
+	_G.VrablovAimConn = RunService.RenderStepped:Connect(function(dt)
+		local targetPlr = resolveTargetPlayer(dt)
+
+		if followBackOn and targetPlr then
+			local targetHRP = rootOf(targetPlr)
+			local myChar = player.Character
+			local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
+			if targetHRP and myHRP then
+				local behindCF = targetHRP.CFrame * CFrame.new(0, 0, followBackDist)
+				myHRP.AssemblyLinearVelocity = Vector3.zero
+				myHRP.AssemblyAngularVelocity = Vector3.zero
+				myHRP.CFrame = behindCF
+			end
+		end
+
+		if not aimOn then return end
+		local cam = workspace.CurrentCamera
+		if not cam then return end
+		local pt = partOf(targetPlr)
+		if pt then
+			cam.CFrame = CFrame.new(cam.CFrame.Position, pt.Position)
+		end
 	end)
 
 	syncScriptCanvas()
