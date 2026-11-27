@@ -1,4 +1,4 @@
--- Vrablov Hub V2 | Выбор игроков + хитбоксы сзади на 4 studs + 10 языков (без антикилла и без автоперезаписи автозагрузки)
+-- Vrablov Hub V2 | Выбор 1 игрока + ТП/позиция сзади на 4 studs + мини-кнопка + 10 языков (без антикилла)
 local FULL_HUB_LUA_CODE = [==[
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -123,7 +123,7 @@ local LANGUAGES = {
 		native = "中文 (简体)",
 		labelIn = {
 			en = "Chinese", ru = "Китайский", ja = "中国語", es = "Chino", fr = "Chinois",
-			de = "Chinesisch", zh = "中文", ko = "중국어", pt = "Chinês", ar = "الصينية"
+			de = "德语", zh = "中文", ko = "중국어", pt = "Chinês", ar = "الصينية"
 		}
 	},
 	{
@@ -170,8 +170,8 @@ local TRANSLATIONS = {
 		holdOn = "🔒 Hold: ON",
 		aimOff = "🎯 Aimbot [ OFF ]",
 		aimOn = "🎯 Aimbot [ ON ]",
-		followHitbox = "🧲 Hitboxes Behind (4 studs)",
-		followSelectBtn = "👥 Pick Players",
+		followHitbox = "🧲 Back TP (4 studs)",
+		followSelectBtn = "👤 Pick Player",
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Infinite Jump",
@@ -193,6 +193,7 @@ local TRANSLATIONS = {
 		pickMiniHint = "Choose function for mini button",
 		pickAim = "🎯 Aimbot",
 		pickGrav = "🔒 Hold Gravity",
+		pickBackTp = "🧲 Back TP (4 studs)",
 		homeTitle = "🏠 Home — Saved Scripts",
 		homeSaveBtn = "+ Save to Home",
 		homeNamePh = "Name...",
@@ -228,8 +229,8 @@ local TRANSLATIONS = {
 		holdOn = "🔒 Держать: Вкл",
 		aimOff = "🎯 Аимбот [ OFF ]",
 		aimOn = "🎯 Аимбот [ ON ]",
-		followHitbox = "🧲 Хитбоксы сзади (4 studs)",
-		followSelectBtn = "👥 Выбор игроков",
+		followHitbox = "🧲 ТП сзади (4 studs)",
+		followSelectBtn = "👤 Игрок",
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Infinite Jump",
@@ -251,6 +252,7 @@ local TRANSLATIONS = {
 		pickMiniHint = "Выберите функцию, которую хотите сделать маленькой кнопкой",
 		pickAim = "🎯 Аимбот",
 		pickGrav = "🔒 Держать гравитацию",
+		pickBackTp = "🧲 ТП сзади (4 studs)",
 		homeTitle = "🏠 Дом — Сохранённые скрипты",
 		homeSaveBtn = "+ Сохранить в Дом",
 		homeNamePh = "Название...",
@@ -286,8 +288,8 @@ local TRANSLATIONS = {
 		holdOn = "🔒 固定: オン",
 		aimOff = "🎯 エイムボット [ OFF ]",
 		aimOn = "🎯 エイムボット [ ON ]",
-		followHitbox = "🧲 背後ヒットボックス (4 studs)",
-		followSelectBtn = "👥 プレイヤー選択",
+		followHitbox = "🧲 背後TP (4 studs)",
+		followSelectBtn = "👤 プレイヤー",
 		noclip = "🚫 通り抜け (Noclip)",
 		fly = "✈ 飛行 (Fly)",
 		infJump = "🦘 無限ジャンプ",
@@ -309,6 +311,7 @@ local TRANSLATIONS = {
 		pickMiniHint = "ミニボタンにする機能を選択",
 		pickAim = "🎯 エイムボット",
 		pickGrav = "🔒 重力を固定",
+		pickBackTp = "🧲 背後TP (4 studs)",
 		homeTitle = "🏠 ホーム — 保存済みスクリプト",
 		homeSaveBtn = "+ ホームに保存",
 		homeNamePh = "名前...",
@@ -344,8 +347,8 @@ local TRANSLATIONS = {
 		holdOn = "🔒 Fijar: ON",
 		aimOff = "🎯 Aimbot [ OFF ]",
 		aimOn = "🎯 Aimbot [ ON ]",
-		followHitbox = "🧲 Hitboxes Atrás (4 studs)",
-		followSelectBtn = "👥 Elegir Jugadores",
+		followHitbox = "🧲 TP Atrás (4 studs)",
+		followSelectBtn = "👤 Jugador",
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Salto Infinito",
@@ -367,6 +370,7 @@ local TRANSLATIONS = {
 		pickMiniHint = "Elige función para mini botón",
 		pickAim = "🎯 Aimbot",
 		pickGrav = "🔒 Fijar Gravedad",
+		pickBackTp = "🧲 TP Atrás (4 studs)",
 		homeTitle = "🏠 Inicio — Scripts Guardados",
 		homeSaveBtn = "+ Guardar en Inicio",
 		homeNamePh = "Nombre...",
@@ -402,8 +406,8 @@ local TRANSLATIONS = {
 		holdOn = "🔒 Fixer : ON",
 		aimOff = "🎯 Aimbot [ OFF ]",
 		aimOn = "🎯 Aimbot [ ON ]",
-		followHitbox = "🧲 Hitboxes Derrière (4 studs)",
-		followSelectBtn = "👥 Choisir Joueurs",
+		followHitbox = "🧲 TP Derrière (4 studs)",
+		followSelectBtn = "👤 Joueur",
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Saut Infini",
@@ -425,6 +429,7 @@ local TRANSLATIONS = {
 		pickMiniHint = "Choisir fonction mini bouton",
 		pickAim = "🎯 Aimbot",
 		pickGrav = "🔒 Fixer Gravité",
+		pickBackTp = "🧲 TP Derrière (4 studs)",
 		homeTitle = "🏠 Accueil — Scripts Sauvés",
 		homeSaveBtn = "+ Sauver à l'Accueil",
 		homeNamePh = "Nom...",
@@ -460,8 +465,8 @@ local TRANSLATIONS = {
 		holdOn = "🔒 Halten: AN",
 		aimOff = "🎯 Aimbot [ OFF ]",
 		aimOn = "🎯 Aimbot [ ON ]",
-		followHitbox = "🧲 Hitboxes Hinten (4 studs)",
-		followSelectBtn = "👥 Spieler Wählen",
+		followHitbox = "🧲 TP Hinten (4 studs)",
+		followSelectBtn = "👤 Spieler",
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Unendlich Sprung",
@@ -483,6 +488,7 @@ local TRANSLATIONS = {
 		pickMiniHint = "Funktion für Mini-Button wählen",
 		pickAim = "🎯 Aimbot",
 		pickGrav = "🔒 Gravitation Halten",
+		pickBackTp = "🧲 TP Hinten (4 studs)",
 		homeTitle = "🏠 Start — Gespeicherte Skripte",
 		homeSaveBtn = "+ In Start Speichern",
 		homeNamePh = "Name...",
@@ -518,8 +524,8 @@ local TRANSLATIONS = {
 		holdOn = "🔒 锁定重力: 开",
 		aimOff = "🎯 自瞄 [ OFF ]",
 		aimOn = "🎯 自瞄 [ ON ]",
-		followHitbox = "🧲 身后碰撞箱 (4 studs)",
-		followSelectBtn = "👥 选择玩家",
+		followHitbox = "🧲 背后TP (4 studs)",
+		followSelectBtn = "👤 玩家",
 		noclip = "🚫 穿墙 (Noclip)",
 		fly = "✈ 飞行 (Fly)",
 		infJump = "🦘 无限跳跃",
@@ -541,6 +547,7 @@ local TRANSLATIONS = {
 		pickMiniHint = "选择小按钮功能",
 		pickAim = "🎯 自瞄",
 		pickGrav = "🔒 锁定重力",
+		pickBackTp = "🧲 背后TP (4 studs)",
 		homeTitle = "🏠 主页 — 已保存脚本",
 		homeSaveBtn = "+ 保存到主页",
 		homeNamePh = "名称...",
@@ -576,8 +583,8 @@ local TRANSLATIONS = {
 		holdOn = "🔒 중력 고정: 켬",
 		aimOff = "🎯 에임봇 [ OFF ]",
 		aimOn = "🎯 에임봇 [ ON ]",
-		followHitbox = "🧲 뒤쪽 히트박스 (4 studs)",
-		followSelectBtn = "👥 플레이어 선택",
+		followHitbox = "🧲 뒤쪽 TP (4 studs)",
+		followSelectBtn = "👤 플레이어",
 		noclip = "🚫 노클립",
 		fly = "✈ 비행 (Fly)",
 		infJump = "🦘 무한 점프",
@@ -599,6 +606,7 @@ local TRANSLATIONS = {
 		pickMiniHint = "미니 버튼 기능 선택",
 		pickAim = "🎯 에임봇",
 		pickGrav = "🔒 중력 고정",
+		pickBackTp = "🧲 뒤쪽 TP (4 studs)",
 		homeTitle = "🏠 홈 — 저장된 스크립트",
 		homeSaveBtn = "+ 홈에 저장",
 		homeNamePh = "이름...",
@@ -634,8 +642,8 @@ local TRANSLATIONS = {
 		holdOn = "🔒 Fixar: ON",
 		aimOff = "🎯 Aimbot [ OFF ]",
 		aimOn = "🎯 Aimbot [ ON ]",
-		followHitbox = "🧲 Hitboxes Atrás (4 studs)",
-		followSelectBtn = "👥 Escolher Jogadores",
+		followHitbox = "🧲 TP Atrás (4 studs)",
+		followSelectBtn = "👤 Jogador",
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Pulo Infinito",
@@ -657,6 +665,7 @@ local TRANSLATIONS = {
 		pickMiniHint = "Escolha função do mini botão",
 		pickAim = "🎯 Aimbot",
 		pickGrav = "🔒 Fixar Gravidade",
+		pickBackTp = "🧲 TP Atrás (4 studs)",
 		homeTitle = "🏠 Início — Scripts Salvos",
 		homeSaveBtn = "+ Salvar no Início",
 		homeNamePh = "Nome...",
@@ -692,8 +701,8 @@ local TRANSLATIONS = {
 		holdOn = "🔒 تثبيت: تشغيل",
 		aimOff = "🎯 Aimbot [ OFF ]",
 		aimOn = "🎯 Aimbot [ ON ]",
-		followHitbox = "🧲 هيتبوكس للخلف (4 studs)",
-		followSelectBtn = "👥 اختيار اللاعبين",
+		followHitbox = "🧲 انتقال للخلف (4 studs)",
+		followSelectBtn = "👤 لاعب",
 		noclip = "🚫 اختراق (Noclip)",
 		fly = "✈ طيران (Fly)",
 		infJump = "🦘 قفز لانهائي",
@@ -715,6 +724,7 @@ local TRANSLATIONS = {
 		pickMiniHint = "اختر وظيفة الزر المصغر",
 		pickAim = "🎯 Aimbot",
 		pickGrav = "🔒 تثبيت الجاذبية",
+		pickBackTp = "🧲 انتقال للخلف (4 studs)",
 		homeTitle = "🏠 الرئيسية — السكربتات المحفوظة",
 		homeSaveBtn = "+ حفظ في الرئيسية",
 		homeNamePh = "الاسم...",
@@ -786,7 +796,6 @@ local function isAutoExecEnabled()
 end
 
 local function syncAutoExec(_enabled)
-	-- Отключено, чтобы не перезаписывать автозагрузку старыми файлами
 end
 
 local function saveHomeToDisk(tbl)
@@ -930,9 +939,9 @@ local fakeHeadlessOn = false
 local wallHopOn = false
 local espOn = false
 local fullbrightOn = false
-local hitboxFollowOn = false
-local HITBOX_FOLLOW_STUDS = 4
-local selectedHitboxPlayers = {} -- [Player] = true
+local backTpOn = false
+local BACK_TP_STUDS = 4
+local selectedBackTpPlayer = nil
 local speedValue = 16
 local flySpeedValue = 50
 local teleportStuds = 2
@@ -1040,8 +1049,8 @@ local stopFlyFn, stopWallHopFn, clearESPFn, toggleFullbrightFn, cleanupEmoteGuiF
 
 local function cleanupHub()
 	aimOn = false
-	hitboxFollowOn = false
-	table.clear(selectedHitboxPlayers)
+	backTpOn = false
+	selectedBackTpPlayer = nil
 	holdGrav = false
 	gravVal = nil
 	noclipOn = false
@@ -1548,16 +1557,26 @@ safeRun(function()
 
 	-- === 🎯 АИМБОТ + МИНИ-КНОПКА ===
 	local tBtn
+	local hbToggleBtn, hbPickBtn
 	local miniBtn, miniStroke, boundFunc = nil, nil, "Aimbot"
 
 	local function syncMiniVisual()
 		if not miniBtn or not miniBtn.Visible then return end
-		local active = (boundFunc == "Aimbot" and aimOn) or (boundFunc == "HoldGrav" and holdGrav)
+		local active = false
+		if boundFunc == "Aimbot" then
+			active = aimOn
+			miniBtn.Text = "🎯"
+		elseif boundFunc == "HoldGrav" then
+			active = holdGrav
+			miniBtn.Text = "🔒"
+		elseif boundFunc == "BackTp" then
+			active = backTpOn
+			miniBtn.Text = "🧲"
+		end
 		miniBtn.BackgroundColor3 = active and Color3.fromRGB(30, 75, 50) or Color3.fromRGB(35, 35, 48)
 		if miniStroke then
 			miniStroke.Color = active and Color3.fromRGB(0, 255, 130) or Color3.fromRGB(0, 200, 255)
 		end
-		miniBtn.Text = (boundFunc == "Aimbot") and "🎯" or "🔒"
 	end
 
 	local function paintAimBtn()
@@ -1582,6 +1601,34 @@ safeRun(function()
 	local origSetHoldGrav = setHoldGrav
 	setHoldGrav = function(state)
 		origSetHoldGrav(state)
+		syncMiniVisual()
+	end
+
+	local function paintBackTpUI()
+		if hbToggleBtn then
+			local base = tr("followHitbox")
+			if backTpOn then
+				hbToggleBtn.Text = base .. " [ ON ]"
+				hbToggleBtn.TextColor3 = Color3.fromRGB(0, 255, 130)
+				hbToggleBtn.BackgroundColor3 = Color3.fromRGB(30, 50, 45)
+			else
+				hbToggleBtn.Text = base .. " [ OFF ]"
+				hbToggleBtn.TextColor3 = Color3.fromRGB(220, 220, 220)
+				hbToggleBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
+			end
+		end
+		if hbPickBtn then
+			if selectedBackTpPlayer and selectedBackTpPlayer.Parent == Players then
+				hbPickBtn.Text = "👤 " .. selectedBackTpPlayer.Name
+			else
+				hbPickBtn.Text = tr("followSelectBtn")
+			end
+		end
+	end
+
+	local function setBackTp(state)
+		backTpOn = state
+		paintBackTpUI()
 		syncMiniVisual()
 	end
 
@@ -1710,14 +1757,14 @@ safeRun(function()
 	Players.PlayerRemoving:Connect(function(p) if selPlr == p then selPlr = nil; mode = mode or "Closest" end; if drop.Visible then fillPlrs() end end)
 	fillPlrs()
 
-	-- === 🧲 ВЫБОР ИГРОКОВ + ХИТБОКСЫ ПЕРСОНАЖА СЗАДИ НА 4 STUDS ===
+	-- === 🧲 ВЫБОР 1 ИГРОКА + ТП/УДЕРЖАНИЕ СЗАДИ НА 4 STUDS ===
 	local hbRow = Instance.new("Frame", Scroll)
 	hbRow.Size = UDim2.new(1, -6, 0, 36)
 	hbRow.LayoutOrder = 4
 	hbRow.BackgroundTransparency = 1
 	hbRow.ZIndex = 58
 
-	local hbToggleBtn = Instance.new("TextButton", hbRow)
+	hbToggleBtn = Instance.new("TextButton", hbRow)
 	hbToggleBtn.Size = UDim2.new(1, -118, 1, 0)
 	hbToggleBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
 	hbToggleBtn.TextColor3 = Color3.fromRGB(220, 220, 220)
@@ -1727,7 +1774,7 @@ safeRun(function()
 	hbToggleBtn.ZIndex = 59
 	Instance.new("UICorner", hbToggleBtn).CornerRadius = UDim.new(0, 8)
 
-	local hbPickBtn = Instance.new("TextButton", hbRow)
+	hbPickBtn = Instance.new("TextButton", hbRow)
 	hbPickBtn.Size = UDim2.new(0, 112, 1, 0)
 	hbPickBtn.Position = UDim2.new(1, -112, 0, 0)
 	hbPickBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 65)
@@ -1758,21 +1805,11 @@ safeRun(function()
 
 	local hbPlayerBtns = {}
 
-	local function paintHitboxToggle()
-		local base = tr("followHitbox")
-		if hitboxFollowOn then
-			hbToggleBtn.Text = base .. " [ ON ]"
-			hbToggleBtn.TextColor3 = Color3.fromRGB(0, 255, 130)
-			hbToggleBtn.BackgroundColor3 = Color3.fromRGB(30, 50, 45)
-		else
-			hbToggleBtn.Text = base .. " [ OFF ]"
-			hbToggleBtn.TextColor3 = Color3.fromRGB(220, 220, 220)
-			hbToggleBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
-		end
-		hbPickBtn.Text = tr("followSelectBtn")
+	local function refreshBackTpListVisual()
+		paintBackTpUI()
 		for plr, b in pairs(hbPlayerBtns) do
 			if b.Parent then
-				local picked = selectedHitboxPlayers[plr] == true
+				local picked = (selectedBackTpPlayer == plr)
 				b.Text = picked and ("✓ " .. plr.Name) or plr.Name
 				b.BackgroundColor3 = picked and Color3.fromRGB(30, 75, 50) or Color3.fromRGB(45, 45, 62)
 				b.TextColor3 = picked and Color3.fromRGB(0, 255, 130) or Color3.fromRGB(220, 220, 220)
@@ -1780,7 +1817,7 @@ safeRun(function()
 		end
 	end
 
-	local function rebuildHitboxPlayersList()
+	local function rebuildBackTpPlayersList()
 		for _, c in ipairs(hbScroll:GetChildren()) do
 			if c:IsA("TextButton") then c:Destroy() end
 		end
@@ -1799,82 +1836,73 @@ safeRun(function()
 				hbPlayerBtns[p] = b
 
 				b.MouseButton1Click:Connect(function()
-					if selectedHitboxPlayers[p] then
-						selectedHitboxPlayers[p] = nil
+					if selectedBackTpPlayer == p then
+						selectedBackTpPlayer = nil
 					else
-						selectedHitboxPlayers[p] = true
+						selectedBackTpPlayer = p
 					end
-					paintHitboxToggle()
+					refreshBackTpListVisual()
 				end)
 			end
 		end
 		hbScroll.CanvasSize = UDim2.new(0, 0, 0, count * 24 + 4)
-		paintHitboxToggle()
+		refreshBackTpListVisual()
 	end
 
-	table.insert(langRefreshCallbacks, paintHitboxToggle)
-	paintHitboxToggle()
-	rebuildHitboxPlayersList()
+	table.insert(langRefreshCallbacks, refreshBackTpListVisual)
+	rebuildBackTpPlayersList()
 
 	hbToggleBtn.MouseButton1Click:Connect(function()
-		hitboxFollowOn = not hitboxFollowOn
-		paintHitboxToggle()
+		setBackTp(not backTpOn)
 	end)
 
 	hbPickBtn.MouseButton1Click:Connect(function()
 		hbDrop.Visible = not hbDrop.Visible
 		if hbDrop.Visible then
-			rebuildHitboxPlayersList()
+			rebuildBackTpPlayersList()
 		end
 		syncScriptCanvas()
 	end)
 
 	Players.PlayerAdded:Connect(function()
-		if hbDrop.Visible then rebuildHitboxPlayersList() end
+		if hbDrop.Visible then rebuildBackTpPlayersList() end
 	end)
 
 	Players.PlayerRemoving:Connect(function(p)
-		selectedHitboxPlayers[p] = nil
-		if hbDrop.Visible then rebuildHitboxPlayersList() end
+		if selectedBackTpPlayer == p then
+			selectedBackTpPlayer = nil
+		end
+		if hbDrop.Visible then rebuildBackTpPlayersList() end
+		refreshBackTpListVisual()
 	end)
 
-	local function alignCharacterHitboxBehind(targetPlr)
-		if not targetPlr or not targetPlr.Character then return end
-		local char = targetPlr.Character
-		local hum = char:FindFirstChildOfClass("Humanoid")
-		local hrp = char:FindFirstChild("HumanoidRootPart")
-		if not hum or hum.Health <= 0 or not hrp or not hrp:IsA("BasePart") then return end
+	local function teleportSelfBehindTarget(targetPlr)
+		if not targetPlr or targetPlr.Parent ~= Players or not targetPlr.Character then return end
+		local targetHRP = targetPlr.Character:FindFirstChild("HumanoidRootPart")
+		local targetHum = targetPlr.Character:FindFirstChildOfClass("Humanoid")
+		if not targetHRP or not targetHRP:IsA("BasePart") or (targetHum and targetHum.Health <= 0) then return end
 
-		local exactBehindCF = hrp.CFrame * CFrame.new(0, 0, HITBOX_FOLLOW_STUDS)
-		local rootOffset = hrp.CFrame:ToObjectSpace(exactBehindCF)
+		local myChar = player.Character
+		local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
+		local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+		if not myHRP or not myHRP:IsA("BasePart") or (myHum and myHum.Health <= 0) then return end
 
+		local behindPos = targetHRP.Position - (targetHRP.CFrame.LookVector * BACK_TP_STUDS)
 		pcall(function()
-			hrp.AssemblyLinearVelocity = Vector3.zero
-			hrp.AssemblyAngularVelocity = Vector3.zero
-			hrp.CFrame = exactBehindCF
+			myHRP.AssemblyLinearVelocity = Vector3.zero
+			myHRP.AssemblyAngularVelocity = Vector3.zero
+			myHRP.CFrame = CFrame.new(behindPos, targetHRP.Position)
 		end)
-
-		for _, part in ipairs(char:GetDescendants()) do
-			if part:IsA("BasePart") and part ~= hrp then
-				pcall(function()
-					local rel = hrp.CFrame:ToObjectSpace(part.CFrame)
-					part.AssemblyLinearVelocity = Vector3.zero
-					part.AssemblyAngularVelocity = Vector3.zero
-					part.CFrame = exactBehindCF * (rootOffset * rel)
-				end)
-			end
-		end
 	end
 
 	_G.VrablovFollowHitboxConn = RunService.RenderStepped:Connect(function()
-		if not hitboxFollowOn then return end
-		for plr, isSelected in pairs(selectedHitboxPlayers) do
-			if isSelected and plr and plr.Parent == Players then
-				alignCharacterHitboxBehind(plr)
-			elseif not (plr and plr.Parent == Players) then
-				selectedHitboxPlayers[plr] = nil
-			end
+		if not backTpOn then return end
+		if not selectedBackTpPlayer or selectedBackTpPlayer.Parent ~= Players then
+			selectedBackTpPlayer = nil
+			refreshBackTpListVisual()
+			return
 		end
+		teleportSelfBehindTarget(selectedBackTpPlayer)
 	end)
 
 	miniBtn = Instance.new("TextButton", ScreenGui)
@@ -1894,7 +1922,8 @@ safeRun(function()
 	miniBtn.MouseButton1Click:Connect(function()
 		if wasMiniDragged() then return end
 		if boundFunc == "Aimbot" then setAimbot(not aimOn)
-		elseif boundFunc == "HoldGrav" then setHoldGrav(not holdGrav) end
+		elseif boundFunc == "HoldGrav" then setHoldGrav(not holdGrav)
+		elseif boundFunc == "BackTp" then setBackTp(not backTpOn) end
 	end)
 
 	local addMiniBtn = Instance.new("TextButton", Scroll)
@@ -1905,7 +1934,7 @@ safeRun(function()
 	Instance.new("UICorner", addMiniBtn).CornerRadius = UDim.new(0, 8)
 
 	local pickHolder = Instance.new("Frame", Scroll)
-	pickHolder.Size = UDim2.new(1, -6, 0, 68); pickHolder.LayoutOrder = 7
+	pickHolder.Size = UDim2.new(1, -6, 0, 98); pickHolder.LayoutOrder = 7
 	pickHolder.BackgroundColor3 = Color3.fromRGB(28, 28, 38); pickHolder.Visible = false; pickHolder.ZIndex = 58
 	Instance.new("UICorner", pickHolder).CornerRadius = UDim.new(0, 8)
 
@@ -1921,6 +1950,12 @@ safeRun(function()
 	pickGrav.TextColor3 = Color3.fromRGB(220, 220, 220); pickGrav.Font = Enum.Font.GothamBold; pickGrav.TextSize = 12; pickGrav.ZIndex = 59
 	Instance.new("UICorner", pickGrav).CornerRadius = UDim.new(0, 6)
 
+	local pickBackTp = Instance.new("TextButton", pickHolder)
+	pickBackTp.Size = UDim2.new(1, -12, 0, 26); pickBackTp.Position = UDim2.new(0, 6, 0, 66)
+	pickBackTp.BackgroundColor3 = Color3.fromRGB(45, 45, 62); pickBackTp.Text = tr("pickBackTp")
+	pickBackTp.TextColor3 = Color3.fromRGB(0, 200, 255); pickBackTp.Font = Enum.Font.GothamBold; pickBackTp.TextSize = 12; pickBackTp.ZIndex = 59
+	Instance.new("UICorner", pickBackTp).CornerRadius = UDim.new(0, 6)
+
 	addMiniBtn.MouseButton1Click:Connect(function()
 		pickHolder.Visible = not pickHolder.Visible
 		addMiniBtn.Text = pickHolder.Visible and tr("pickMiniHint") or tr("addMini")
@@ -1931,6 +1966,7 @@ safeRun(function()
 		addMiniBtn.Text = pickHolder.Visible and tr("pickMiniHint") or tr("addMini")
 		pickAim.Text = tr("pickAim")
 		pickGrav.Text = tr("pickGrav")
+		pickBackTp.Text = tr("pickBackTp")
 	end)
 
 	local function spawnMiniFor(funcKey)
@@ -1945,6 +1981,7 @@ safeRun(function()
 
 	pickAim.MouseButton1Click:Connect(function() spawnMiniFor("Aimbot") end)
 	pickGrav.MouseButton1Click:Connect(function() spawnMiniFor("HoldGrav") end)
+	pickBackTp.MouseButton1Click:Connect(function() spawnMiniFor("BackTp") end)
 
 	-- === 🛠 ПОЧИНИТЬ ДВИЖЕНИЕ ===
 	local fixMoveBtn = Instance.new("TextButton", Scroll)
@@ -1954,8 +1991,7 @@ safeRun(function()
 	Instance.new("UICorner", fixMoveBtn).CornerRadius = UDim.new(0, 8)
 	table.insert(langRefreshCallbacks, function() fixMoveBtn.Text = tr("fixMove") end)
 	fixMoveBtn.MouseButton1Click:Connect(function()
-		hitboxFollowOn = false
-		paintHitboxToggle()
+		setBackTp(false)
 		local char = player.Character
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -2710,7 +2746,7 @@ safeRun(function()
 	CloseEmoteBtn.TextColor3 = Color3.new(1, 1, 1)
 	CloseEmoteBtn.Font = Enum.Font.GothamBold
 	CloseEmoteBtn.TextSize = 14
-	CloseEmoteBtn.ZIndex = 222
+	EmoteBtn.ZIndex = 222
 	Instance.new("UICorner", CloseEmoteBtn).CornerRadius = UDim.new(1, 0)
 
 	local SlotsTab = Instance.new("TextButton", EmoteFrame)
