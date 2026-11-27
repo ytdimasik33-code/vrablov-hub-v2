@@ -1,4 +1,4 @@
--- Vrablov Hub V2 | Выбор 1 игрока + ТП/позиция сзади на 4 studs + мини-кнопка + 10 языков (без антикилла)
+-- Vrablov Hub V2 | Выбор 1 игрока + ТП/позиция сзади на 4 studs + Speed ON/OFF + мини-кнопка + 10 языков (без антикилла)
 local FULL_HUB_LUA_CODE = [==[
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -942,6 +942,7 @@ local fullbrightOn = false
 local backTpOn = false
 local BACK_TP_STUDS = 4
 local selectedBackTpPlayer = nil
+local speedEnabled = false
 local speedValue = 16
 local flySpeedValue = 50
 local teleportStuds = 2
@@ -1051,6 +1052,7 @@ local function cleanupHub()
 	aimOn = false
 	backTpOn = false
 	selectedBackTpPlayer = nil
+	speedEnabled = false
 	holdGrav = false
 	gravVal = nil
 	noclipOn = false
@@ -1243,7 +1245,7 @@ safeRun(function()
 	Scroll.BackgroundTransparency = 1
 	Scroll.BorderSizePixel = 0
 	Scroll.ScrollBarThickness = 5
-	Scroll.CanvasSize = UDim2.new(0, 0, 0, 1860)
+	Scroll.CanvasSize = UDim2.new(0, 0, 0, 1920)
 	Scroll.ZIndex = 57
 	Scroll.Parent = pageScript
 
@@ -1996,7 +1998,9 @@ safeRun(function()
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
 		if hum then
-			hum.PlatformStand = false; hum.Sit = false; hum.WalkSpeed = speedValue; hum.UseJumpPower = true; hum.JumpPower = jumpPowerValue
+			hum.PlatformStand = false; hum.Sit = false
+			hum.WalkSpeed = speedEnabled and speedValue or 16
+			hum.UseJumpPower = true; hum.JumpPower = jumpPowerValue
 			hum:ChangeState(Enum.HumanoidStateType.GettingUp)
 		end
 		if hrp and hrp:IsA("BasePart") then hrp.Anchored = false end
@@ -2305,12 +2309,115 @@ safeRun(function()
 		toggleFullbright(state)
 	end)
 
-	-- === SPEED & FLY SPEED ===
-	makeNumberBoxRow("speedLbl", 16, 17, function(value)
-		speedValue = value
-		if player.Character then
-			local hum = player.Character:FindFirstChildOfClass("Humanoid")
-			if hum then hum.WalkSpeed = value end
+	-- === ⚡ SPEED ИГРОКА (С ВКЛ/ВЫКЛ) & FLY SPEED ===
+	local speedHolder = Instance.new("Frame", Scroll)
+	speedHolder.Size = UDim2.new(1, -6, 0, 88)
+	speedHolder.LayoutOrder = 17
+	speedHolder.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
+	speedHolder.ZIndex = 58
+	Instance.new("UICorner", speedHolder).CornerRadius = UDim.new(0, 8)
+
+	local speedLbl = Instance.new("TextLabel", speedHolder)
+	speedLbl.Size = UDim2.new(1, -12, 0, 18)
+	speedLbl.Position = UDim2.new(0, 8, 0, 3)
+	speedLbl.BackgroundTransparency = 1
+	speedLbl.Text = tr("speedLbl")
+	speedLbl.TextColor3 = Color3.fromRGB(220, 220, 220)
+	speedLbl.TextSize = 12
+	speedLbl.Font = Enum.Font.GothamBold
+	speedLbl.TextXAlignment = Enum.TextXAlignment.Left
+	speedLbl.ZIndex = 59
+	table.insert(langRefreshCallbacks, function() speedLbl.Text = tr("speedLbl") end)
+
+	local speedToggleBtn = Instance.new("TextButton", speedHolder)
+	speedToggleBtn.Size = UDim2.new(1, -16, 0, 26)
+	speedToggleBtn.Position = UDim2.new(0, 8, 0, 22)
+	speedToggleBtn.Font = Enum.Font.GothamBold
+	speedToggleBtn.TextSize = 12
+	speedToggleBtn.ZIndex = 59
+	Instance.new("UICorner", speedToggleBtn).CornerRadius = UDim.new(0, 6)
+
+	local speedBox = Instance.new("TextBox", speedHolder)
+	speedBox.Size = UDim2.new(1, -16, 0, 26)
+	speedBox.Position = UDim2.new(0, 8, 0, 53)
+	speedBox.BackgroundColor3 = Color3.fromRGB(55, 55, 75)
+	speedBox.Text = tostring(speedValue)
+	speedBox.PlaceholderText = "16..500"
+	speedBox.TextColor3 = Color3.fromRGB(0, 200, 255)
+	speedBox.TextSize = 13
+	speedBox.Font = Enum.Font.GothamBold
+	speedBox.ClearTextOnFocus = false
+	speedBox.ZIndex = 59
+	Instance.new("UICorner", speedBox).CornerRadius = UDim.new(0, 6)
+
+	local function applySpeedToCharacter()
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if not hum then return end
+		if speedEnabled then
+			hum.WalkSpeed = speedValue
+		elseif hum.WalkSpeed ~= 16 then
+			hum.WalkSpeed = 16
+		end
+	end
+
+	local function paintSpeedToggle()
+		local base = tr("speedLbl")
+		if speedEnabled then
+			speedToggleBtn.Text = base .. " [ ON ]"
+			speedToggleBtn.TextColor3 = Color3.fromRGB(0, 255, 130)
+			speedToggleBtn.BackgroundColor3 = Color3.fromRGB(30, 65, 45)
+		else
+			speedToggleBtn.Text = base .. " [ OFF ]"
+			speedToggleBtn.TextColor3 = Color3.fromRGB(220, 220, 220)
+			speedToggleBtn.BackgroundColor3 = Color3.fromRGB(48, 48, 66)
+		end
+	end
+
+	paintSpeedToggle()
+	table.insert(langRefreshCallbacks, paintSpeedToggle)
+
+	speedToggleBtn.MouseButton1Click:Connect(function()
+		speedEnabled = not speedEnabled
+		paintSpeedToggle()
+		applySpeedToCharacter()
+	end)
+
+	local function readSpeedInput()
+		local txt = tostring(speedBox.Text or ""):lower():gsub("%s", "")
+		local num
+		if txt == "inf" or txt == "huge" or txt == "math.huge" then
+			num = 500
+		else
+			num = tonumber(speedBox.Text)
+		end
+		if num and num >= 0 then
+			speedValue = num
+			if speedEnabled then
+				applySpeedToCharacter()
+			end
+		end
+	end
+
+	speedBox:GetPropertyChangedSignal("Text"):Connect(readSpeedInput)
+	speedBox.FocusLost:Connect(function()
+		readSpeedInput()
+		speedBox.Text = tostring(speedValue)
+	end)
+
+	RunService.Heartbeat:Connect(function(dt)
+		if not speedEnabled or flyOn or backTpOn then return end
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hum and hrp and hum.Health > 0 then
+			if hum.WalkSpeed ~= speedValue then
+				hum.WalkSpeed = speedValue
+			end
+			if hum.MoveDirection.Magnitude > 0 and hum.WalkSpeed < speedValue then
+				local extraSpeed = speedValue - hum.WalkSpeed
+				hrp.CFrame = hrp.CFrame + (hum.MoveDirection * extraSpeed * dt)
+			end
 		end
 	end)
 
@@ -2995,7 +3102,6 @@ safeRun(function()
 			hum.JumpPower = 0
 			hum.JumpHeight = 0
 		else
-			if hum.WalkSpeed ~= speedValue then hum.WalkSpeed = speedValue end
 			if hum.UseJumpPower ~= true then hum.UseJumpPower = true end
 			if hum.JumpPower ~= jumpPowerValue then hum.JumpPower = jumpPowerValue end
 		end
@@ -3014,6 +3120,9 @@ safeRun(function()
 		if not player.Character then return end
 
 		table.clear(noclipSavedCollide)
+		if speedEnabled then
+			applySpeedToCharacter()
+		end
 		if flyOn then
 			task.wait(0.2)
 			startFly()
