@@ -1,4 +1,4 @@
--- Vrablov Hub V2 | Выбор языка [Родной (На текущем языке)] + автосохранение языка + функции планшет-версии (без Anti-Kill, фикс Noclip, гравитация)
+-- Vrablov Hub V2 | 10 языков [Родной (На текущем языке)] + автосохранение языка + функции планшет-версии (без Anti-Kill, фикс Noclip, гравитация)
 local FULL_HUB_LUA_CODE = [==[
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -65,11 +65,88 @@ local function hasFileIO()
 	return type(writefile) == "function" and type(readfile) == "function" and type(isfile) == "function"
 end
 
--- ===== ЯЗЫКИ: [На самом языке] ([На выбранном языке]) =====
+-- ===== 10 ЯЗЫКОВ: [На самом языке] ([На выбранном языке]) =====
 local LANGUAGES = {
-	{ code = "en", native = "English", labelIn = { en = "English", ru = "Английский", ja = "英語" } },
-	{ code = "ru", native = "Русский", labelIn = { en = "Russian", ru = "Русский", ja = "ロシア語" } },
-	{ code = "ja", native = "日本語",  labelIn = { en = "Japanese", ru = "Японский", ja = "日本語" } },
+	{
+		code = "en",
+		native = "English",
+		labelIn = {
+			en = "English", ru = "Английский", ja = "英語", es = "Inglés", fr = "Anglais",
+			de = "Englisch", zh = "英语", ko = "영어", pt = "Inglês", ar = "الإنجليزية"
+		}
+	},
+	{
+		code = "ru",
+		native = "Русский",
+		labelIn = {
+			en = "Russian", ru = "Русский", ja = "ロシア語", es = "Ruso", fr = "Russe",
+			de = "Russisch", zh = "俄语", ko = "러시아어", pt = "Russo", ar = "الروسية"
+		}
+	},
+	{
+		code = "ja",
+		native = "日本語",
+		labelIn = {
+			en = "Japanese", ru = "Японский", ja = "日本語", es = "Japonés", fr = "Japonais",
+			de = "Japanisch", zh = "日语", ko = "일본어", pt = "Japonês", ar = "اليابانية"
+		}
+	},
+	{
+		code = "es",
+		native = "Español",
+		labelIn = {
+			en = "Spanish", ru = "Испанский", ja = "スペイン語", es = "Español", fr = "Espagnol",
+			de = "Spanisch", zh = "西班牙语", ko = "스페인어", pt = "Espanhol", ar = "الإسبانية"
+		}
+	},
+	{
+		code = "fr",
+		native = "Français",
+		labelIn = {
+			en = "French", ru = "Французский", ja = "フランス語", es = "Francés", fr = "Français",
+			de = "Französisch", zh = "法语", ko = "프랑스어", pt = "Francês", ar = "الفرنسية"
+		}
+	},
+	{
+		code = "de",
+		native = "Deutsch",
+		labelIn = {
+			en = "German", ru = "Немецкий", ja = "ドイツ語", es = "Alemán", fr = "Allemand",
+			de = "Deutsch", zh = "德语", ko = "독일어", pt = "Alemão", ar = "الألمانية"
+		}
+	},
+	{
+		code = "zh",
+		native = "中文 (简体)",
+		labelIn = {
+			en = "Chinese", ru = "Китайский", ja = "中国語", es = "Chino", fr = "Chinois",
+			de = "Chinesisch", zh = "中文", ko = "중국어", pt = "Chinês", ar = "الصينية"
+		}
+	},
+	{
+		code = "ko",
+		native = "한국어",
+		labelIn = {
+			en = "Korean", ru = "Корейский", ja = "韓国語", es = "Coreano", fr = "Coréen",
+			de = "Koreanisch", zh = "韩语", ko = "한국어", pt = "Coreano", ar = "الكورية"
+		}
+	},
+	{
+		code = "pt",
+		native = "Português",
+		labelIn = {
+			en = "Portuguese", ru = "Португальский", ja = "ポルトガル語", es = "Portugués", fr = "Portugais",
+			de = "Portugiesisch", zh = "葡萄牙语", ko = "포르투갈어", pt = "Português", ar = "البرتغالية"
+		}
+	},
+	{
+		code = "ar",
+		native = "العربية",
+		labelIn = {
+			en = "Arabic", ru = "Арабский", ja = "アラビア語", es = "Árabe", fr = "Arabe",
+			de = "Arabisch", zh = "阿拉伯语", ko = "아랍어", pt = "Árabe", ar = "العربية"
+		}
+	},
 }
 
 local TRANSLATIONS = {
@@ -241,6 +318,398 @@ local TRANSLATIONS = {
 		srvHop = "⚡ サーバー移動",
 		regionPrefix = "🌍 リージョン: ",
 	},
+	es = {
+		hubTitle = "  Vrablov Hub V2",
+		langSection = "🌐 Idioma",
+		langChanged = "Idioma cambiado a: ",
+		gravTitle = "🌀 Gravedad",
+		gravLbl = "Gravedad:",
+		autoJumpLbl = "Salto auto:",
+		customJumpLbl = "Salto custom:",
+		applyBtn = "Aplicar",
+		lowGrav = "Baja",
+		normGrav = "Normal",
+		highGrav = "Alta",
+		resetGrav = "Reiniciar",
+		holdOff = "🔒 Fijar: OFF",
+		holdOn = "🔒 Fijar: ON",
+		aimOff = "🎯 Aimbot [ OFF ]",
+		aimOn = "🎯 Aimbot [ ON ]",
+		noclip = "🚫 Noclip",
+		fly = "✈ Fly",
+		infJump = "🦘 Salto Infinito",
+		antiJump = "🚫 Anti-Salto",
+		fakeHead = "🎭 Fake Headless",
+		wallhop = "🧗 Auto Wallhop",
+		esp = "👁 ESP",
+		fullbright = "💡 Fullbright",
+		speedLbl = "⚡ Velocidad",
+		flySpeedLbl = "✈ Vel. Fly",
+		morphTitle = "🧬 Morfaje (+animaciones)",
+		morphPh = "Usuario o ID...",
+		tpHolderLbl = "🌀 Studs de TP",
+		tpBtn = "🌀 TP Adelante",
+		lagBtn = "💥 Lag (1 seg)",
+		emoteToggle = "🎭 Menú Emotes",
+		fixMove = "🛠 Arreglar Movimiento",
+		addMini = "➕ Añadir Mini Botón",
+		pickMiniHint = "Elige función para mini botón",
+		pickAim = "🎯 Aimbot",
+		pickGrav = "🔒 Fijar Gravedad",
+		homeTitle = "🏠 Inicio — Scripts Guardados",
+		homeSaveBtn = "+ Guardar en Inicio",
+		homeNamePh = "Nombre...",
+		homeCodePh = "Código o loadstring(...)",
+		codeTitle = ">_ Código / Scripts Lua",
+		codeExec = "▶ Ejecutar",
+		codeClear = "🗑 Limpiar",
+		searchTitle = "🔍 Buscar (scriptblox.com)",
+		searchBtn = "Buscar",
+		searchPh = "Juego o script...",
+		srvReady = "Servidor listo • PlaceId: ",
+		copyLua = "📋 Copiar Código Lua",
+		copiedLua = "✓ Código Lua Copiado",
+		autoExecOn = "🚀 Auto-Ejecutar: ON",
+		autoExecOff = "🚀 Auto-Ejecutar: OFF",
+		srvHop = "⚡ Cambiar Servidor",
+		regionPrefix = "🌍 Región: ",
+	},
+	fr = {
+		hubTitle = "  Vrablov Hub V2",
+		langSection = "🌐 Langue",
+		langChanged = "Langue changée : ",
+		gravTitle = "🌀 Gravité",
+		gravLbl = "Gravité:",
+		autoJumpLbl = "Saut auto:",
+		customJumpLbl = "Saut perso:",
+		applyBtn = "Appliquer",
+		lowGrav = "Basse",
+		normGrav = "Normale",
+		highGrav = "Haute",
+		resetGrav = "Reset",
+		holdOff = "🔒 Fixer : OFF",
+		holdOn = "🔒 Fixer : ON",
+		aimOff = "🎯 Aimbot [ OFF ]",
+		aimOn = "🎯 Aimbot [ ON ]",
+		noclip = "🚫 Noclip",
+		fly = "✈ Fly",
+		infJump = "🦘 Saut Infini",
+		antiJump = "🚫 Anti-Saut",
+		fakeHead = "🎭 Fake Headless",
+		wallhop = "🧗 Auto Wallhop",
+		esp = "👁 ESP",
+		fullbright = "💡 Fullbright",
+		speedLbl = "⚡ Vitesse Joueur",
+		flySpeedLbl = "✈ Vitesse Fly",
+		morphTitle = "🧬 Morph (+animations)",
+		morphPh = "Pseudo ou ID...",
+		tpHolderLbl = "🌀 Studs TP",
+		tpBtn = "🌀 TP Avant",
+		lagBtn = "💥 Lag (1 sec)",
+		emoteToggle = "🎭 Menu Emotes",
+		fixMove = "🛠 Réparer Mouvement",
+		addMini = "➕ Ajouter Mini Bouton",
+		pickMiniHint = "Choisir fonction mini bouton",
+		pickAim = "🎯 Aimbot",
+		pickGrav = "🔒 Fixer Gravité",
+		homeTitle = "🏠 Accueil — Scripts Sauvés",
+		homeSaveBtn = "+ Sauver à l'Accueil",
+		homeNamePh = "Nom...",
+		homeCodePh = "Code ou loadstring(...)",
+		codeTitle = ">_ Code / Scripts Lua",
+		codeExec = "▶ Lancer",
+		codeClear = "🗑 Effacer",
+		searchTitle = "🔍 Recherche (scriptblox.com)",
+		searchBtn = "Chercher",
+		searchPh = "Jeu ou script...",
+		srvReady = "Serveur prêt • PlaceId: ",
+		copyLua = "📋 Copier Code Lua",
+		copiedLua = "✓ Code Lua Copié",
+		autoExecOn = "🚀 Auto-Exec : ON",
+		autoExecOff = "🚀 Auto-Exec : OFF",
+		srvHop = "⚡ Changer Serveur",
+		regionPrefix = "🌍 Région : ",
+	},
+	de = {
+		hubTitle = "  Vrablov Hub V2",
+		langSection = "🌐 Sprache",
+		langChanged = "Sprache geändert zu: ",
+		gravTitle = "🌀 Gravitation",
+		gravLbl = "Gravitation:",
+		autoJumpLbl = "Auto-Sprung:",
+		customJumpLbl = "Sprungkraft:",
+		applyBtn = "Anwenden",
+		lowGrav = "Niedrig",
+		normGrav = "Normal",
+		highGrav = "Hoch",
+		resetGrav = "Reset",
+		holdOff = "🔒 Halten: AUS",
+		holdOn = "🔒 Halten: AN",
+		aimOff = "🎯 Aimbot [ OFF ]",
+		aimOn = "🎯 Aimbot [ ON ]",
+		noclip = "🚫 Noclip",
+		fly = "✈ Fly",
+		infJump = "🦘 Unendlich Sprung",
+		antiJump = "🚫 Anti-Sprung",
+		fakeHead = "🎭 Fake Headless",
+		wallhop = "🧗 Auto Wallhop",
+		esp = "👁 ESP",
+		fullbright = "💡 Fullbright",
+		speedLbl = "⚡ Spieler-Tempo",
+		flySpeedLbl = "✈ Fly-Tempo",
+		morphTitle = "🧬 Morph (+Animationen)",
+		morphPh = "Name oder User-ID...",
+		tpHolderLbl = "🌀 TP Studs",
+		tpBtn = "🌀 Vorwärts TP",
+		lagBtn = "💥 Lag (1 Sek.)",
+		emoteToggle = "🎭 Emote-Menü",
+		fixMove = "🛠 Bewegung Reparieren",
+		addMini = "➕ Mini-Button Hinzufügen",
+		pickMiniHint = "Funktion für Mini-Button wählen",
+		pickAim = "🎯 Aimbot",
+		pickGrav = "🔒 Gravitation Halten",
+		homeTitle = "🏠 Start — Gespeicherte Skripte",
+		homeSaveBtn = "+ In Start Speichern",
+		homeNamePh = "Name...",
+		homeCodePh = "Code oder loadstring(...)",
+		codeTitle = ">_ Code / Lua-Skripte",
+		codeExec = "▶ Starten",
+		codeClear = "🗑 Leeren",
+		searchTitle = "🔍 Suche (scriptblox.com)",
+		searchBtn = "Suchen",
+		searchPh = "Spiel oder Skript...",
+		srvReady = "Server bereit • PlaceId: ",
+		copyLua = "📋 Lua-Code Kopieren",
+		copiedLua = "✓ Lua-Code Kopiert",
+		autoExecOn = "🚀 Auto-Exec: AN",
+		autoExecOff = "🚀 Auto-Exec: AUS",
+		srvHop = "⚡ Serverwechsel",
+		regionPrefix = "🌍 Region: ",
+	},
+	zh = {
+		hubTitle = "  Vrablov Hub V2",
+		langSection = "🌐 语言",
+		langChanged = "语言已切换为：",
+		gravTitle = "🌀 重力",
+		gravLbl = "重力:",
+		autoJumpLbl = "自动跳跃:",
+		customJumpLbl = "自定义跳跃:",
+		applyBtn = "应用",
+		lowGrav = "低",
+		normGrav = "标准",
+		highGrav = "高",
+		resetGrav = "重置",
+		holdOff = "🔒 锁定重力: 关",
+		holdOn = "🔒 锁定重力: 开",
+		aimOff = "🎯 自瞄 [ OFF ]",
+		aimOn = "🎯 自瞄 [ ON ]",
+		noclip = "🚫 穿墙 (Noclip)",
+		fly = "✈ 飞行 (Fly)",
+		infJump = "🦘 无限跳跃",
+		antiJump = "🚫 禁止跳跃",
+		fakeHead = "🎭 假无头",
+		wallhop = "🧗 自动蹬墙跳",
+		esp = "👁 透视 (ESP)",
+		fullbright = "💡 全亮",
+		speedLbl = "⚡ 玩家速度",
+		flySpeedLbl = "✈ 飞行速度",
+		morphTitle = "🧬 变身玩家 (+动画)",
+		morphPh = "用户名或 ID...",
+		tpHolderLbl = "🌀 传送距离 (Studs)",
+		tpBtn = "🌀 向前传送",
+		lagBtn = "💥 卡顿 (1秒)",
+		emoteToggle = "🎭 动作菜单",
+		fixMove = "🛠 修复角色移动",
+		addMini = "➕ 添加小按钮",
+		pickMiniHint = "选择小按钮功能",
+		pickAim = "🎯 自瞄",
+		pickGrav = "🔒 锁定重力",
+		homeTitle = "🏠 主页 — 已保存脚本",
+		homeSaveBtn = "+ 保存到主页",
+		homeNamePh = "名称...",
+		homeCodePh = "代码或 loadstring(...)",
+		codeTitle = ">_ 代码 / Lua 脚本",
+		codeExec = "▶ 运行",
+		codeClear = "🗑 清空",
+		searchTitle = "🔍 搜索 (scriptblox.com)",
+		searchBtn = "搜索",
+		searchPh = "游戏或脚本名称...",
+		srvReady = "服务器就绪 • PlaceId: ",
+		copyLua = "📋 复制 Lua 代码",
+		copiedLua = "✓ 已复制 Lua 代码",
+		autoExecOn = "🚀 全局自动执行: 开",
+		autoExecOff = "🚀 全局自动执行: 关",
+		srvHop = "⚡ 换服",
+		regionPrefix = "🌍 地区: ",
+	},
+	ko = {
+		hubTitle = "  Vrablov Hub V2",
+		langSection = "🌐 언어",
+		langChanged = "언어 변경됨: ",
+		gravTitle = "🌀 중력",
+		gravLbl = "중력:",
+		autoJumpLbl = "자동 점프:",
+		customJumpLbl = "커스텀 점프:",
+		applyBtn = "적용",
+		lowGrav = "낮음",
+		normGrav = "보통",
+		highGrav = "높음",
+		resetGrav = "초기화",
+		holdOff = "🔒 중력 고정: 끔",
+		holdOn = "🔒 중력 고정: 켬",
+		aimOff = "🎯 에임봇 [ OFF ]",
+		aimOn = "🎯 에임봇 [ ON ]",
+		noclip = "🚫 노클립",
+		fly = "✈ 비행 (Fly)",
+		infJump = "🦘 무한 점프",
+		antiJump = "🚫 점프 방지",
+		fakeHead = "🎭 페이크 헤드리스",
+		wallhop = "🧗 자동 월홉",
+		esp = "👁 ESP",
+		fullbright = "💡 밝게",
+		speedLbl = "⚡ 이동 속도",
+		flySpeedLbl = "✈ 비행 속도",
+		morphTitle = "🧬 플레이어 변신 (+애니메이션)",
+		morphPh = "닉네임 또는 ID...",
+		tpHolderLbl = "🌀 텔레포트 거리 (Studs)",
+		tpBtn = "🌀 앞으로 텔레포트",
+		lagBtn = "💥 렉 (1초)",
+		emoteToggle = "🎭 감정표현 메뉴",
+		fixMove = "🛠 캐릭터 이동 복구",
+		addMini = "➕ 미니 버튼 추가",
+		pickMiniHint = "미니 버튼 기능 선택",
+		pickAim = "🎯 에임봇",
+		pickGrav = "🔒 중력 고정",
+		homeTitle = "🏠 홈 — 저장된 스크립트",
+		homeSaveBtn = "+ 홈에 저장",
+		homeNamePh = "이름...",
+		homeCodePh = "코드 또는 loadstring(...)",
+		codeTitle = ">_ 코드 / Lua 스크립트",
+		codeExec = "▶ 실행",
+		codeClear = "🗑 지우기",
+		searchTitle = "🔍 검색 (scriptblox.com)",
+		searchBtn = "검색",
+		searchPh = "게임 또는 스크립트...",
+		srvReady = "서버 준비됨 • PlaceId: ",
+		copyLua = "📋 Lua 코드 복사",
+		copiedLua = "✓ Lua 코드 복사됨",
+		autoExecOn = "🚀 전체 자동실행: 켬",
+		autoExecOff = "🚀 전체 자동실행: 끔",
+		srvHop = "⚡ 서버 이동",
+		regionPrefix = "🌍 지역: ",
+	},
+	pt = {
+		hubTitle = "  Vrablov Hub V2",
+		langSection = "🌐 Idioma",
+		langChanged = "Idioma alterado para: ",
+		gravTitle = "🌀 Gravidade",
+		gravLbl = "Gravidade:",
+		autoJumpLbl = "Pulo auto:",
+		customJumpLbl = "Pulo custom:",
+		applyBtn = "Aplicar",
+		lowGrav = "Baixa",
+		normGrav = "Normal",
+		highGrav = "Alta",
+		resetGrav = "Resetar",
+		holdOff = "🔒 Fixar: OFF",
+		holdOn = "🔒 Fixar: ON",
+		aimOff = "🎯 Aimbot [ OFF ]",
+		aimOn = "🎯 Aimbot [ ON ]",
+		noclip = "🚫 Noclip",
+		fly = "✈ Fly",
+		infJump = "🦘 Pulo Infinito",
+		antiJump = "🚫 Anti-Pulo",
+		fakeHead = "🎭 Fake Headless",
+		wallhop = "🧗 Auto Wallhop",
+		esp = "👁 ESP",
+		fullbright = "💡 Fullbright",
+		speedLbl = "⚡ Velocidade",
+		flySpeedLbl = "✈ Vel. Fly",
+		morphTitle = "🧬 Morph (+animações)",
+		morphPh = "Usuário ou ID...",
+		tpHolderLbl = "🌀 Studs de TP",
+		tpBtn = "🌀 TP à Frente",
+		lagBtn = "💥 Lag (1 seg)",
+		emoteToggle = "🎭 Menu Emotes",
+		fixMove = "🛠 Corrigir Movimento",
+		addMini = "➕ Add Mini Botão",
+		pickMiniHint = "Escolha função do mini botão",
+		pickAim = "🎯 Aimbot",
+		pickGrav = "🔒 Fixar Gravidade",
+		homeTitle = "🏠 Início — Scripts Salvos",
+		homeSaveBtn = "+ Salvar no Início",
+		homeNamePh = "Nome...",
+		homeCodePh = "Código ou loadstring(...)",
+		codeTitle = ">_ Código / Scripts Lua",
+		codeExec = "▶ Executar",
+		codeClear = "🗑 Limpar",
+		searchTitle = "🔍 Buscar (scriptblox.com)",
+		searchBtn = "Buscar",
+		searchPh = "Jogo ou script...",
+		srvReady = "Servidor pronto • PlaceId: ",
+		copyLua = "📋 Copiar Código Lua",
+		copiedLua = "✓ Código Lua Copiado",
+		autoExecOn = "🚀 Auto-Exec: ON",
+		autoExecOff = "🚀 Auto-Exec: OFF",
+		srvHop = "⚡ Trocar Servidor",
+		regionPrefix = "🌍 Região: ",
+	},
+	ar = {
+		hubTitle = "  Vrablov Hub V2",
+		langSection = "🌐 اللغة",
+		langChanged = "تم تغيير اللغة إلى: ",
+		gravTitle = "🌀 الجاذبية",
+		gravLbl = "الجاذبية:",
+		autoJumpLbl = "قفز تلقائي:",
+		customJumpLbl = "قفز مخصص:",
+		applyBtn = "تطبيق",
+		lowGrav = "منخفضة",
+		normGrav = "عادية",
+		highGrav = "عالية",
+		resetGrav = "إعادة",
+		holdOff = "🔒 تثبيت: إيقاف",
+		holdOn = "🔒 تثبيت: تشغيل",
+		aimOff = "🎯 Aimbot [ OFF ]",
+		aimOn = "🎯 Aimbot [ ON ]",
+		noclip = "🚫 اختراق (Noclip)",
+		fly = "✈ طيران (Fly)",
+		infJump = "🦘 قفز لانهائي",
+		antiJump = "🚫 منع القفز",
+		fakeHead = "🎭 إخفاء الرأس",
+		wallhop = "🧗 قفز الجدران",
+		esp = "👁 ESP",
+		fullbright = "💡 إضاءة كاملة",
+		speedLbl = "⚡ سرعة اللاعب",
+		flySpeedLbl = "✈ سرعة الطيران",
+		morphTitle = "🧬 تحول لاعب (+حركات)",
+		morphPh = "اسم المستخدم أو ID...",
+		tpHolderLbl = "🌀 مسافة الانتقال (Studs)",
+		tpBtn = "🌀 انتقال للأمام",
+		lagBtn = "💥 لاغ (1 ثانية)",
+		emoteToggle = "🎭 قائمة الحركات",
+		fixMove = "🛠 إصلاح الحركة",
+		addMini = "➕ إضافة زر مصغر",
+		pickMiniHint = "اختر وظيفة الزر المصغر",
+		pickAim = "🎯 Aimbot",
+		pickGrav = "🔒 تثبيت الجاذبية",
+		homeTitle = "🏠 الرئيسية — السكربتات المحفوظة",
+		homeSaveBtn = "+ حفظ في الرئيسية",
+		homeNamePh = "الاسم...",
+		homeCodePh = "كود أو loadstring(...)",
+		codeTitle = ">_ كود / سكربتات Lua",
+		codeExec = "▶ تشغيل",
+		codeClear = "🗑 مسح",
+		searchTitle = "🔍 بحث (scriptblox.com)",
+		searchBtn = "بحث",
+		searchPh = "اسم اللعبة أو السكربت...",
+		srvReady = "الخادم جاهز • PlaceId: ",
+		copyLua = "📋 نسخ كود Lua",
+		copiedLua = "✓ تم نسخ كود Lua",
+		autoExecOn = "🚀 تشغيل تلقائي: مفعل",
+		autoExecOff = "🚀 تشغيل تلقائي: متوقف",
+		srvHop = "⚡ تغيير الخادم",
+		regionPrefix = "🌍 المنطقة: ",
+	},
 }
 
 local function loadSavedLang()
@@ -256,7 +725,7 @@ local function loadSavedLang()
 			end
 		end
 	end
-	return "en" -- По умолчанию выбран английский
+	return "en"
 end
 
 local function saveLangToDisk(code)
@@ -560,7 +1029,6 @@ local function setHoldGrav(state)
 	end
 end
 
--- Исправленный Noclip: не включаем коллизию аксессуарам/волосам при выключении
 local noclipSavedCollide = {}
 local noclipCoreParts = {
 	Head = true,
@@ -1357,7 +1825,7 @@ safeRun(function()
 		if hrp and hrp:IsA("BasePart") then hrp.Anchored = false end
 	end)
 
-	-- === NOCLIP (исправленный) ===
+	-- === NOCLIP ===
 	makeToggleRow("noclip", 7, false, function(state)
 		noclipOn = state
 		if state then applyNoclip() else removeNoclip() end
@@ -2925,11 +3393,11 @@ safeRun(function()
 	end)
 end)
 
--- ==================== ВКЛАДКА 5: СЕРВЕРЫ / НАСТРОЙКИ (С ВЫБОРОМ ЯЗЫКА) ====================
+-- ==================== ВКЛАДКА 5: СЕРВЕРЫ / НАСТРОЙКИ (10 ЯЗЫКОВ) ====================
 safeRun(function()
 	local setScroll = Instance.new("ScrollingFrame", pageSettings)
 	setScroll.Size = UDim2.new(1, 0, 1, 0); setScroll.BackgroundTransparency = 1; setScroll.BorderSizePixel = 0; setScroll.ScrollBarThickness = 5
-	setScroll.CanvasSize = UDim2.new(0, 0, 0, 560); setScroll.ZIndex = 57
+	setScroll.CanvasSize = UDim2.new(0, 0, 0, 820); setScroll.ZIndex = 57
 	local setLayout = Instance.new("UIListLayout", setScroll)
 	setLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	setLayout.Padding = UDim.new(0, 8)
@@ -2949,10 +3417,10 @@ safeRun(function()
 	srvStatus.Text = tr("srvReady") .. tostring(game.PlaceId); srvStatus.TextColor3 = Color3.fromRGB(140, 210, 255)
 	srvStatus.Font = Enum.Font.Gotham; srvStatus.TextSize = 11; srvStatus.TextXAlignment = Enum.TextXAlignment.Left; srvStatus.TextTruncate = Enum.TextTruncate.AtEnd; srvStatus.ZIndex = 58
 
-	-- === БЛОК ВЫБОРА ЯЗЫКА: [Родной (На текущем языке)] ===
+	-- === БЛОК ВЫБОРА ЯЗЫКА (10 ЯЗЫКОВ): [Родной (На текущем языке)] ===
 	local langCard = Instance.new("Frame", setScroll)
 	langCard.Name = "LanguageCard"
-	langCard.Size = UDim2.new(1, -6, 0, 36 + (#LANGUAGES * 34))
+	langCard.Size = UDim2.new(1, -6, 0, 36 + (#LANGUAGES * 33))
 	langCard.LayoutOrder = 2
 	langCard.BackgroundColor3 = Color3.fromRGB(30, 33, 50)
 	langCard.BorderSizePixel = 0
