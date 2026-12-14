@@ -1,4 +1,4 @@
--- Vrablov Hub V2 | Без ТП назад + фикс Rejoin и входа по JobId + Speed ON/OFF + мини-кнопка + 10 языков + VC Servers + X-Jump
+-- Vrablov Hub V2 | Без ТП назад + фикс Rejoin и входа по JobId + Speed ON/OFF + мини-кнопка + 10 языков + VC Servers + X-Jump (по нажатию)
 local FULL_HUB_LUA_CODE = [==[
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -178,7 +178,7 @@ local TRANSLATIONS = {
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Infinite Jump",
-		xJumpLbl = "⚡ X-Jump (min 1 .. inf)",
+		xJumpLbl = "⚡ X-Jump (on press, min 1 .. inf)",
 		antiJump = "🚫 Anti-Jump",
 		fakeHead = "🎭 Fake Headless",
 		wallhop = "🧗 Auto Wallhop",
@@ -236,7 +236,7 @@ local TRANSLATIONS = {
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Infinite Jump",
-		xJumpLbl = "⚡ X-прыжок (от 1 до inf)",
+		xJumpLbl = "⚡ X-прыжок (по нажатию, 1..inf)",
 		antiJump = "🚫 Anti-Jump",
 		fakeHead = "🎭 Fake Headless",
 		wallhop = "🧗 Auto Wallhop",
@@ -294,7 +294,7 @@ local TRANSLATIONS = {
 		noclip = "🚫 通り抜け (Noclip)",
 		fly = "✈ 飛行 (Fly)",
 		infJump = "🦘 無限ジャンプ",
-		xJumpLbl = "⚡ Xジャンプ (1〜inf)",
+		xJumpLbl = "⚡ Xジャンプ (押下時, 1〜inf)",
 		antiJump = "🚫 ジャンプ無効",
 		fakeHead = "🎭 フェイクヘッドレス",
 		wallhop = "🧗 オートウォールホップ",
@@ -352,7 +352,7 @@ local TRANSLATIONS = {
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Salto Infinito",
-		xJumpLbl = "⚡ X-Salto (min 1 .. inf)",
+		xJumpLbl = "⚡ X-Salto (al pulsar, 1..inf)",
 		antiJump = "🚫 Anti-Salto",
 		fakeHead = "🎭 Fake Headless",
 		wallhop = "🧗 Auto Wallhop",
@@ -410,7 +410,7 @@ local TRANSLATIONS = {
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Saut Infini",
-		xJumpLbl = "⚡ X-Saut (min 1 .. inf)",
+		xJumpLbl = "⚡ X-Saut (à l'appui, 1..inf)",
 		antiJump = "🚫 Anti-Saut",
 		fakeHead = "🎭 Fake Headless",
 		wallhop = "🧗 Auto Wallhop",
@@ -468,7 +468,7 @@ local TRANSLATIONS = {
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Unendlich Sprung",
-		xJumpLbl = "⚡ X-Sprung (min 1 .. inf)",
+		xJumpLbl = "⚡ X-Sprung (bei Druck, 1..inf)",
 		antiJump = "🚫 Anti-Sprung",
 		fakeHead = "🎭 Fake Headless",
 		wallhop = "🧗 Auto Wallhop",
@@ -526,7 +526,7 @@ local TRANSLATIONS = {
 		noclip = "🚫 穿墙 (Noclip)",
 		fly = "✈ 飞行 (Fly)",
 		infJump = "🦘 无限跳跃",
-		xJumpLbl = "⚡ X连跳 (最少1 .. inf)",
+		xJumpLbl = "⚡ X连跳 (按压触发, 1..inf)",
 		antiJump = "🚫 禁止跳跃",
 		fakeHead = "🎭 假无头",
 		wallhop = "🧗 自动蹬墙跳",
@@ -584,7 +584,7 @@ local TRANSLATIONS = {
 		noclip = "🚫 노클립",
 		fly = "✈ 비행 (Fly)",
 		infJump = "🦘 무한 점프",
-		xJumpLbl = "⚡ X점프 (최소 1 .. inf)",
+		xJumpLbl = "⚡ X점프 (누를 때만, 1..inf)",
 		antiJump = "🚫 점프 방지",
 		fakeHead = "🎭 페이크 헤드리스",
 		wallhop = "🧗 자동 월홉",
@@ -642,7 +642,7 @@ local TRANSLATIONS = {
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Pulo Infinito",
-		xJumpLbl = "⚡ X-Pulo (mín 1 .. inf)",
+		xJumpLbl = "⚡ X-Pulo (ao apertar, 1..inf)",
 		antiJump = "🚫 Anti-Pulo",
 		fakeHead = "🎭 Fake Headless",
 		wallhop = "🧗 Auto Wallhop",
@@ -700,7 +700,7 @@ local TRANSLATIONS = {
 		noclip = "🚫 اختراق (Noclip)",
 		fly = "✈ طيران (Fly)",
 		infJump = "🦘 قفز لانهائي",
-		xJumpLbl = "⚡ قفز X (أدنى 1 .. inf)",
+		xJumpLbl = "⚡ قفز X (عند الضغط, 1..inf)",
 		antiJump = "🚫 منع القفز",
 		fakeHead = "🎭 إخفاء الرأس",
 		wallhop = "🧗 قفز الجدران",
@@ -1915,7 +1915,7 @@ safeRun(function()
 		if state then startFly() else stopFly() end
 	end)
 
-	-- === INFINITE JUMP & X-JUMP (от 1 до бесконечности) ===
+	-- === INFINITE JUMP & X-JUMP (строго по нажатию, без авто-прыжка при зажатии) ===
 	makeToggleRow("infJump", 9, false, function(state)
 		infJumpOn = state
 	end)
@@ -2028,6 +2028,7 @@ safeRun(function()
 		hum:ChangeState(Enum.HumanoidStateType.Jumping)
 	end
 
+	-- Активируется ТОЛЬКО при новом нажатии прыжка (JumpRequest), без авто-прыжков при зажатии
 	local lastXJumpTime = 0
 	UserInputService.JumpRequest:Connect(function()
 		if antiJumpOn or not player.Character then return end
@@ -2058,27 +2059,10 @@ safeRun(function()
 	end)
 
 	RunService.Heartbeat:Connect(function()
-		if not xJumpEnabled or antiJumpOn or not player.Character then return end
+		if not xJumpEnabled or not player.Character then return end
 		local hum = player.Character:FindFirstChildOfClass("Humanoid")
-		local root = player.Character:FindFirstChild("HumanoidRootPart")
-		if not hum or not root then return end
-
-		if isGrounded(hum) then
+		if hum and isGrounded(hum) then
 			xJumpAirUsed = 0
-			return
-		end
-
-		-- Поддержка зажатой кнопки прыжка (клавиатура / экранная кнопка Jump) при падении/в воздухе
-		if UserInputService:IsKeyDown(Enum.KeyCode.Space) or hum.Jump then
-			local now = tick()
-			if root.AssemblyLinearVelocity.Y < 8 and (now - lastXJumpTime) >= 0.18 then
-				local maxExtraAirJumps = (xJumpMaxCount == math.huge) and math.huge or math.max(0, xJumpMaxCount - 1)
-				if xJumpAirUsed < maxExtraAirJumps then
-					xJumpAirUsed = xJumpAirUsed + 1
-					lastXJumpTime = now
-					triggerMidairJump(hum, root)
-				end
-			end
 		end
 	end)
 
