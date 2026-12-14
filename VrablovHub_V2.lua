@@ -1,4 +1,4 @@
--- Vrablov Hub V2 | Без ТП назад + фикс Rejoin и входа по JobId + Speed ON/OFF + мини-кнопка + 10 языков + VC Servers
+-- Vrablov Hub V2 | Без ТП назад + фикс Rejoin и входа по JobId + Speed ON/OFF + мини-кнопка + 10 языков + VC Servers + X-Jump
 local FULL_HUB_LUA_CODE = [==[
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -178,6 +178,7 @@ local TRANSLATIONS = {
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Infinite Jump",
+		xJumpLbl = "⚡ X-Jump (min 1 .. inf)",
 		antiJump = "🚫 Anti-Jump",
 		fakeHead = "🎭 Fake Headless",
 		wallhop = "🧗 Auto Wallhop",
@@ -235,6 +236,7 @@ local TRANSLATIONS = {
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Infinite Jump",
+		xJumpLbl = "⚡ X-прыжок (от 1 до inf)",
 		antiJump = "🚫 Anti-Jump",
 		fakeHead = "🎭 Fake Headless",
 		wallhop = "🧗 Auto Wallhop",
@@ -292,6 +294,7 @@ local TRANSLATIONS = {
 		noclip = "🚫 通り抜け (Noclip)",
 		fly = "✈ 飛行 (Fly)",
 		infJump = "🦘 無限ジャンプ",
+		xJumpLbl = "⚡ Xジャンプ (1〜inf)",
 		antiJump = "🚫 ジャンプ無効",
 		fakeHead = "🎭 フェイクヘッドレス",
 		wallhop = "🧗 オートウォールホップ",
@@ -349,6 +352,7 @@ local TRANSLATIONS = {
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Salto Infinito",
+		xJumpLbl = "⚡ X-Salto (min 1 .. inf)",
 		antiJump = "🚫 Anti-Salto",
 		fakeHead = "🎭 Fake Headless",
 		wallhop = "🧗 Auto Wallhop",
@@ -406,6 +410,7 @@ local TRANSLATIONS = {
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Saut Infini",
+		xJumpLbl = "⚡ X-Saut (min 1 .. inf)",
 		antiJump = "🚫 Anti-Saut",
 		fakeHead = "🎭 Fake Headless",
 		wallhop = "🧗 Auto Wallhop",
@@ -463,6 +468,7 @@ local TRANSLATIONS = {
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Unendlich Sprung",
+		xJumpLbl = "⚡ X-Sprung (min 1 .. inf)",
 		antiJump = "🚫 Anti-Sprung",
 		fakeHead = "🎭 Fake Headless",
 		wallhop = "🧗 Auto Wallhop",
@@ -520,6 +526,7 @@ local TRANSLATIONS = {
 		noclip = "🚫 穿墙 (Noclip)",
 		fly = "✈ 飞行 (Fly)",
 		infJump = "🦘 无限跳跃",
+		xJumpLbl = "⚡ X连跳 (最少1 .. inf)",
 		antiJump = "🚫 禁止跳跃",
 		fakeHead = "🎭 假无头",
 		wallhop = "🧗 自动蹬墙跳",
@@ -577,6 +584,7 @@ local TRANSLATIONS = {
 		noclip = "🚫 노클립",
 		fly = "✈ 비행 (Fly)",
 		infJump = "🦘 무한 점프",
+		xJumpLbl = "⚡ X점프 (최소 1 .. inf)",
 		antiJump = "🚫 점프 방지",
 		fakeHead = "🎭 페이크 헤드리스",
 		wallhop = "🧗 자동 월홉",
@@ -634,6 +642,7 @@ local TRANSLATIONS = {
 		noclip = "🚫 Noclip",
 		fly = "✈ Fly",
 		infJump = "🦘 Pulo Infinito",
+		xJumpLbl = "⚡ X-Pulo (mín 1 .. inf)",
 		antiJump = "🚫 Anti-Pulo",
 		fakeHead = "🎭 Fake Headless",
 		wallhop = "🧗 Auto Wallhop",
@@ -691,6 +700,7 @@ local TRANSLATIONS = {
 		noclip = "🚫 اختراق (Noclip)",
 		fly = "✈ طيران (Fly)",
 		infJump = "🦘 قفز لانهائي",
+		xJumpLbl = "⚡ قفز X (أدنى 1 .. inf)",
 		antiJump = "🚫 منع القفز",
 		fakeHead = "🎭 إخفاء الرأس",
 		wallhop = "🧗 قفز الجدران",
@@ -919,6 +929,9 @@ local savedJumpPower = 50
 local noclipOn = false
 local flyOn = false
 local infJumpOn = false
+local xJumpEnabled = false
+local xJumpMaxCount = 2 -- X2 по умолчанию (минимум 1 .. inf)
+local xJumpAirUsed = 0
 local antiJumpOn = false
 local fakeHeadlessOn = false
 local wallHopOn = false
@@ -1038,6 +1051,8 @@ local function cleanupHub()
 	noclipOn = false
 	flyOn = false
 	infJumpOn = false
+	xJumpEnabled = false
+	xJumpAirUsed = 0
 	antiJumpOn = false
 	fakeHeadlessOn = false
 	wallHopOn = false
@@ -1225,7 +1240,7 @@ safeRun(function()
 	Scroll.BackgroundTransparency = 1
 	Scroll.BorderSizePixel = 0
 	Scroll.ScrollBarThickness = 5
-	Scroll.CanvasSize = UDim2.new(0, 0, 0, 1800)
+	Scroll.CanvasSize = UDim2.new(0, 0, 0, 1900)
 	Scroll.ZIndex = 57
 	Scroll.Parent = pageScript
 
@@ -1900,18 +1915,174 @@ safeRun(function()
 		if state then startFly() else stopFly() end
 	end)
 
-	-- === INFINITE JUMP & ANTI-JUMP ===
+	-- === INFINITE JUMP & X-JUMP (от 1 до бесконечности) ===
 	makeToggleRow("infJump", 9, false, function(state)
 		infJumpOn = state
 	end)
 
+	local xJumpHolder = Instance.new("Frame", Scroll)
+	xJumpHolder.Size = UDim2.new(1, -6, 0, 88)
+	xJumpHolder.LayoutOrder = 9.5
+	xJumpHolder.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
+	xJumpHolder.ZIndex = 58
+	Instance.new("UICorner", xJumpHolder).CornerRadius = UDim.new(0, 8)
+
+	local xJumpLbl = Instance.new("TextLabel", xJumpHolder)
+	xJumpLbl.Size = UDim2.new(1, -12, 0, 18)
+	xJumpLbl.Position = UDim2.new(0, 8, 0, 3)
+	xJumpLbl.BackgroundTransparency = 1
+	xJumpLbl.Text = tr("xJumpLbl")
+	xJumpLbl.TextColor3 = Color3.fromRGB(220, 220, 220)
+	xJumpLbl.TextSize = 12
+	xJumpLbl.Font = Enum.Font.GothamBold
+	xJumpLbl.TextXAlignment = Enum.TextXAlignment.Left
+	xJumpLbl.ZIndex = 59
+	table.insert(langRefreshCallbacks, function() xJumpLbl.Text = tr("xJumpLbl") end)
+
+	local xJumpToggleBtn = Instance.new("TextButton", xJumpHolder)
+	xJumpToggleBtn.Size = UDim2.new(1, -16, 0, 26)
+	xJumpToggleBtn.Position = UDim2.new(0, 8, 0, 22)
+	xJumpToggleBtn.Font = Enum.Font.GothamBold
+	xJumpToggleBtn.TextSize = 12
+	xJumpToggleBtn.ZIndex = 59
+	Instance.new("UICorner", xJumpToggleBtn).CornerRadius = UDim.new(0, 6)
+
+	local xJumpBox = Instance.new("TextBox", xJumpHolder)
+	xJumpBox.Size = UDim2.new(1, -16, 0, 26)
+	xJumpBox.Position = UDim2.new(0, 8, 0, 53)
+	xJumpBox.BackgroundColor3 = Color3.fromRGB(55, 55, 75)
+	xJumpBox.Text = tostring(xJumpMaxCount)
+	xJumpBox.PlaceholderText = "1..inf"
+	xJumpBox.TextColor3 = Color3.fromRGB(0, 200, 255)
+	xJumpBox.TextSize = 13
+	xJumpBox.Font = Enum.Font.GothamBold
+	xJumpBox.ClearTextOnFocus = false
+	xJumpBox.ZIndex = 59
+	Instance.new("UICorner", xJumpBox).CornerRadius = UDim.new(0, 6)
+
+	local function formatXJumpTag()
+		if xJumpMaxCount == math.huge then
+			return "X∞"
+		end
+		return "X" .. tostring(xJumpMaxCount)
+	end
+
+	local function paintXJumpToggle()
+		if xJumpEnabled then
+			xJumpToggleBtn.Text = "X-Jump (" .. formatXJumpTag() .. ") [ ON ]"
+			xJumpToggleBtn.TextColor3 = Color3.fromRGB(0, 255, 130)
+			xJumpToggleBtn.BackgroundColor3 = Color3.fromRGB(30, 65, 45)
+		else
+			xJumpToggleBtn.Text = "X-Jump (" .. formatXJumpTag() .. ") [ OFF ]"
+			xJumpToggleBtn.TextColor3 = Color3.fromRGB(220, 220, 220)
+			xJumpToggleBtn.BackgroundColor3 = Color3.fromRGB(48, 48, 66)
+		end
+	end
+
+	paintXJumpToggle()
+
+	xJumpToggleBtn.MouseButton1Click:Connect(function()
+		xJumpEnabled = not xJumpEnabled
+		xJumpAirUsed = 0
+		paintXJumpToggle()
+	end)
+
+	local function commitXJumpCount()
+		local raw = tostring(xJumpBox.Text or ""):lower():gsub("%s", "")
+		local parsed
+		if raw == "inf" or raw == "huge" or raw == "math.huge" or raw == "∞" then
+			parsed = math.huge
+			xJumpBox.Text = "inf"
+		else
+			local num = tonumber(raw)
+			if num and num >= 1 then
+				parsed = math.floor(num)
+				xJumpBox.Text = tostring(parsed)
+			else
+				parsed = 1
+				xJumpBox.Text = "1"
+			end
+		end
+		xJumpMaxCount = parsed
+		xJumpAirUsed = 0
+		paintXJumpToggle()
+	end
+
+	xJumpBox.FocusLost:Connect(commitXJumpCount)
+
+	local function isGrounded(hum)
+		if not hum then return false end
+		local st = hum:GetState()
+		return hum.FloorMaterial ~= Enum.Material.Air
+			or st == Enum.HumanoidStateType.Running
+			or st == Enum.HumanoidStateType.RunningNoPhysics
+			or st == Enum.HumanoidStateType.Landed
+	end
+
+	local function triggerMidairJump(hum, root)
+		if not hum or not root or hum.Health <= 0 then return end
+		local jp = (hum.UseJumpPower and hum.JumpPower) or (hum.JumpHeight and (hum.JumpHeight * 7.8)) or jumpPowerValue
+		if jp <= 0 then jp = jumpPowerValue end
+		local boostSpeed = math.max(24, math.sqrt(math.max(0, workspace.Gravity) * math.max(1, jp / 10)) * 1.45)
+		root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, boostSpeed, root.AssemblyLinearVelocity.Z)
+		hum:ChangeState(Enum.HumanoidStateType.Jumping)
+	end
+
+	local lastXJumpTime = 0
 	UserInputService.JumpRequest:Connect(function()
-		if infJumpOn and not antiJumpOn and player.Character then
-			local hum = player.Character:FindFirstChildOfClass("Humanoid")
-			if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+		if antiJumpOn or not player.Character then return end
+		local char = player.Character
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		local root = char:FindFirstChild("HumanoidRootPart")
+		if not hum or not root or hum.Health <= 0 then return end
+
+		if isGrounded(hum) then
+			xJumpAirUsed = 0
+		end
+
+		if infJumpOn then
+			hum:ChangeState(Enum.HumanoidStateType.Jumping)
+			return
+		end
+
+		if xJumpEnabled and not isGrounded(hum) then
+			local now = tick()
+			if now - lastXJumpTime < 0.14 then return end
+			local maxExtraAirJumps = (xJumpMaxCount == math.huge) and math.huge or math.max(0, xJumpMaxCount - 1)
+			if xJumpAirUsed < maxExtraAirJumps then
+				xJumpAirUsed = xJumpAirUsed + 1
+				lastXJumpTime = now
+				triggerMidairJump(hum, root)
+			end
 		end
 	end)
 
+	RunService.Heartbeat:Connect(function()
+		if not xJumpEnabled or antiJumpOn or not player.Character then return end
+		local hum = player.Character:FindFirstChildOfClass("Humanoid")
+		local root = player.Character:FindFirstChild("HumanoidRootPart")
+		if not hum or not root then return end
+
+		if isGrounded(hum) then
+			xJumpAirUsed = 0
+			return
+		end
+
+		-- Поддержка зажатой кнопки прыжка (клавиатура / экранная кнопка Jump) при падении/в воздухе
+		if UserInputService:IsKeyDown(Enum.KeyCode.Space) or hum.Jump then
+			local now = tick()
+			if root.AssemblyLinearVelocity.Y < 8 and (now - lastXJumpTime) >= 0.18 then
+				local maxExtraAirJumps = (xJumpMaxCount == math.huge) and math.huge or math.max(0, xJumpMaxCount - 1)
+				if xJumpAirUsed < maxExtraAirJumps then
+					xJumpAirUsed = xJumpAirUsed + 1
+					lastXJumpTime = now
+					triggerMidairJump(hum, root)
+				end
+			end
+		end
+	end)
+
+	-- === ANTI-JUMP ===
 	local function enableAntiJump()
 		if player.Character then
 			local hum = player.Character:FindFirstChildOfClass("Humanoid")
@@ -2906,6 +3077,7 @@ safeRun(function()
 
 	-- === АВТО-ВОССТАНОВЛЕНИЕ ПОСЛЕ СМЕРТИ ===
 	player.CharacterAdded:Connect(function()
+		xJumpAirUsed = 0
 		task.wait(0.8)
 		if not player.Character then return end
 
