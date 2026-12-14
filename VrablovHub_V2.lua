@@ -1,4 +1,4 @@
--- Vrablov Hub V2 | Без ТП назад + фикс Rejoin и входа по JobId + Speed ON/OFF + мини-кнопка + 10 языков
+-- Vrablov Hub V2 | Без ТП назад + фикс Rejoin и входа по JobId + Speed ON/OFF + мини-кнопка + 10 языков + VC Servers
 local FULL_HUB_LUA_CODE = [==[
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -7,6 +7,11 @@ local HttpService = game:GetService("HttpService")
 local TeleportService = game:GetService("TeleportService")
 local Lighting = game:GetService("Lighting")
 local TextChatService = game:GetService("TextChatService")
+
+local VoiceChatService = nil
+pcall(function()
+	VoiceChatService = game:GetService("VoiceChatService")
+end)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -207,6 +212,7 @@ local TRANSLATIONS = {
 		autoExecOn = "🚀 Auto-Exec All Games: ON",
 		autoExecOff = "🚀 Auto-Exec All Games: OFF",
 		srvHop = "⚡ Server Hop",
+		vcServers = "🎙 VC Servers",
 		regionPrefix = "🌍 Region: ",
 	},
 	ru = {
@@ -263,6 +269,7 @@ local TRANSLATIONS = {
 		autoExecOn = "🚀 Автозагрузка во всех играх: Вкл",
 		autoExecOff = "🚀 Автозагрузка во всех играх: Выкл",
 		srvHop = "⚡ Server Hop",
+		vcServers = "🎙 VC Servers",
 		regionPrefix = "🌍 Реджон: ",
 	},
 	ja = {
@@ -319,6 +326,7 @@ local TRANSLATIONS = {
 		autoExecOn = "🚀 全ゲーム自動実行: オン",
 		autoExecOff = "🚀 全ゲーム自動実行: オフ",
 		srvHop = "⚡ サーバー移動",
+		vcServers = "🎙 VC Servers",
 		regionPrefix = "🌍 リージョン: ",
 	},
 	es = {
@@ -375,6 +383,7 @@ local TRANSLATIONS = {
 		autoExecOn = "🚀 Auto-Ejecutar: ON",
 		autoExecOff = "🚀 Auto-Ejecutar: OFF",
 		srvHop = "⚡ Cambiar Servidor",
+		vcServers = "🎙 VC Servers",
 		regionPrefix = "🌍 Región: ",
 	},
 	fr = {
@@ -431,6 +440,7 @@ local TRANSLATIONS = {
 		autoExecOn = "🚀 Auto-Exec : ON",
 		autoExecOff = "🚀 Auto-Exec : OFF",
 		srvHop = "⚡ Changer Serveur",
+		vcServers = "🎙 VC Servers",
 		regionPrefix = "🌍 Région : ",
 	},
 	de = {
@@ -487,6 +497,7 @@ local TRANSLATIONS = {
 		autoExecOn = "🚀 Auto-Exec: AN",
 		autoExecOff = "🚀 Auto-Exec: AUS",
 		srvHop = "⚡ Serverwechsel",
+		vcServers = "🎙 VC Servers",
 		regionPrefix = "🌍 Region: ",
 	},
 	zh = {
@@ -543,6 +554,7 @@ local TRANSLATIONS = {
 		autoExecOn = "🚀 全局自动执行: 开",
 		autoExecOff = "🚀 全局自动执行: 关",
 		srvHop = "⚡ 换服",
+		vcServers = "🎙 VC Servers",
 		regionPrefix = "🌍 地区: ",
 	},
 	ko = {
@@ -599,6 +611,7 @@ local TRANSLATIONS = {
 		autoExecOn = "🚀 전체 자동실행: 켬",
 		autoExecOff = "🚀 전체 자동실행: 끔",
 		srvHop = "⚡ 서버 이동",
+		vcServers = "🎙 VC Servers",
 		regionPrefix = "🌍 지역: ",
 	},
 	pt = {
@@ -655,6 +668,7 @@ local TRANSLATIONS = {
 		autoExecOn = "🚀 Auto-Exec: ON",
 		autoExecOff = "🚀 Auto-Exec: OFF",
 		srvHop = "⚡ Trocar Servidor",
+		vcServers = "🎙 VC Servers",
 		regionPrefix = "🌍 Região: ",
 	},
 	ar = {
@@ -711,6 +725,7 @@ local TRANSLATIONS = {
 		autoExecOn = "🚀 تشغيل تلقائي: مفعل",
 		autoExecOff = "🚀 تشغيل تلقائي: متوقف",
 		srvHop = "⚡ تغيير الخادم",
+		vcServers = "🎙 VC Servers",
 		regionPrefix = "🌍 المنطقة: ",
 	},
 }
@@ -3455,11 +3470,11 @@ safeRun(function()
 	end)
 end)
 
--- ==================== ВКЛАДКА 5: СЕРВЕРЫ / НАСТРОЙКИ (10 ЯЗЫКОВ) ====================
+-- ==================== ВКЛАДКА 5: СЕРВЕРЫ / НАСТРОЙКИ (10 ЯЗЫКОВ + VC SERVERS) ====================
 safeRun(function()
 	local setScroll = Instance.new("ScrollingFrame", pageSettings)
 	setScroll.Size = UDim2.new(1, 0, 1, 0); setScroll.BackgroundTransparency = 1; setScroll.BorderSizePixel = 0; setScroll.ScrollBarThickness = 5
-	setScroll.CanvasSize = UDim2.new(0, 0, 0, 820); setScroll.ZIndex = 57
+	setScroll.CanvasSize = UDim2.new(0, 0, 0, 860); setScroll.ZIndex = 57
 	local setLayout = Instance.new("UIListLayout", setScroll)
 	setLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	setLayout.Padding = UDim.new(0, 8)
@@ -3472,6 +3487,29 @@ safeRun(function()
 			end
 		end
 		setScroll.CanvasSize = UDim2.new(0, 0, 0, math.max(totalH, setScroll.AbsoluteSize.Y))
+	end
+
+	local function countVoicePlayersInServer()
+		local vcCount = 0
+		for _, plr in ipairs(Players:GetPlayers()) do
+			local hasVc = false
+			pcall(function()
+				if VoiceChatService and VoiceChatService:IsVoiceEnabledForUserIdAsync(plr.UserId) then
+					hasVc = true
+				end
+			end)
+			if not hasVc then
+				pcall(function()
+					if plr:GetAttribute("VoiceChatEnabled") == true or plr:FindFirstChild("AudioDeviceInput") then
+						hasVc = true
+					end
+				end)
+			end
+			if hasVc then
+				vcCount = vcCount + 1
+			end
+		end
+		return vcCount
 	end
 
 	local srvStatus = Instance.new("TextLabel", setScroll)
@@ -3761,15 +3799,63 @@ safeRun(function()
 	end
 	refreshAutoExecBtn()
 
-	table.insert(langRefreshCallbacks, function()
-		copyFullLuaBtn.Text = tr("copyLua")
-		refreshAutoExecBtn()
-	end)
-
 	autoExecBtn.MouseButton1Click:Connect(function()
 		autoExecState = not autoExecState
 		refreshAutoExecBtn()
 		syncAutoExec(autoExecState)
+	end)
+
+	-- === САМАЯ НИЖНЯЯ КНОПКА В НАСТРОЙКАХ: VC SERVERS ===
+	local vcServersBtn = Instance.new("TextButton", setScroll)
+	vcServersBtn.Name = "VcServersBtn"
+	vcServersBtn.Size = UDim2.new(1, -6, 0, 38)
+	vcServersBtn.LayoutOrder = 99
+	vcServersBtn.BackgroundColor3 = Color3.fromRGB(0, 145, 215)
+	vcServersBtn.BorderSizePixel = 0
+	vcServersBtn.Text = tr("vcServers")
+	vcServersBtn.TextColor3 = Color3.new(1, 1, 1)
+	vcServersBtn.Font = Enum.Font.GothamBold
+	vcServersBtn.TextSize = 13
+	vcServersBtn.ZIndex = 59
+	Instance.new("UICorner", vcServersBtn).CornerRadius = UDim.new(0, 8)
+
+	table.insert(langRefreshCallbacks, function()
+		copyFullLuaBtn.Text = tr("copyLua")
+		refreshAutoExecBtn()
+		vcServersBtn.Text = tr("vcServers")
+	end)
+
+	vcServersBtn.MouseButton1Click:Connect(function()
+		local vcHere = countVoicePlayersInServer()
+		srvStatus.Text = "VC scan (here:" .. tostring(vcHere) .. ") -> hopping..."
+		srvStatus.TextColor3 = Color3.fromRGB(110, 255, 170)
+
+		local url = "https://games.roblox.com/v1/games/" .. tostring(game.PlaceId) .. "/servers/Public?sortOrder=Desc&limit=100"
+		local ok, body = pcall(function() return game:HttpGet(url) end)
+		if ok and type(body) == "string" and #body > 0 then
+			local dOk, decoded = pcall(function() return HttpService:JSONDecode(body) end)
+			if dOk and type(decoded) == "table" and type(decoded.data) == "table" then
+				local candidates = {}
+				for _, s in ipairs(decoded.data) do
+					if type(s) == "table" and type(s.id) == "string" and s.id ~= "" and s.id ~= game.JobId then
+						local playing = tonumber(s.playing) or 0
+						local maxPlayers = tonumber(s.maxPlayers) or 0
+						if playing >= 2 and (maxPlayers == 0 or playing < maxPlayers) then
+							table.insert(candidates, s)
+						end
+					end
+				end
+				table.sort(candidates, function(a, b)
+					return (tonumber(a.playing) or 0) > (tonumber(b.playing) or 0)
+				end)
+				if #candidates > 0 then
+					local pickIdx = math.random(1, math.min(5, #candidates))
+					teleportToJobSafe(candidates[pickIdx].id, true)
+					return
+				end
+			end
+		end
+		teleportToJobSafe("", true)
 	end)
 
 	syncSettingsCanvas()
