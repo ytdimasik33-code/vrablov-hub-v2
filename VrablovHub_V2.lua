@@ -1,4 +1,4 @@
--- Vrablov Hub V2 | Complete Build with Gear on Every Mini-Button + X-Jump Count & Remove + Speed Gear Hold + Camera & Engine Fix
+-- Vrablov Hub V2 | Complete Build with Gear on Every Mini-Button + X-Jump Count & Remove + Speed Gear Hold + Camera & Engine Fix + Stepped Noclip
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -31,6 +31,7 @@ end
 if _G.VrablovAimConn then pcall(function() _G.VrablovAimConn:Disconnect() end) _G.VrablovAimConn = nil end
 if _G.VrablovSpeedLockConn then pcall(function() _G.VrablovSpeedLockConn:Disconnect() end) _G.VrablovSpeedLockConn = nil end
 if _G.VrablovSpeedCharConn then pcall(function() _G.VrablovSpeedCharConn:Disconnect() end) _G.VrablovSpeedCharConn = nil end
+if _G.VrablovNoclipConn then pcall(function() _G.VrablovNoclipConn:Disconnect() end) _G.VrablovNoclipConn = nil end
 
 local logEntries = {}
 local onLogAdded = nil
@@ -378,6 +379,33 @@ local aimModes = { "Closest", "Farthest", "Random" }
 local aimModeIndex = 1
 local aimTargetMode = aimModes[aimModeIndex]
 
+local function applyNoclipState(enabled)
+	if _G.VrablovNoclipConn then
+		pcall(function() _G.VrablovNoclipConn:Disconnect() end)
+		_G.VrablovNoclipConn = nil
+	end
+	if enabled then
+		_G.VrablovNoclipConn = RunService.Stepped:Connect(function()
+			local char = player.Character
+			if not char then return end
+			for _, p in ipairs(char:GetDescendants()) do
+				if p:IsA("BasePart") and p.CanCollide then
+					p.CanCollide = false
+				end
+			end
+		end)
+	else
+		local char = player.Character
+		if char then
+			for _, p in ipairs(char:GetDescendants()) do
+				if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then
+					p.CanCollide = true
+				end
+			end
+		end
+	end
+end
+
 local function fixCameraNow()
 	local cam = workspace.CurrentCamera
 	if not cam then
@@ -477,6 +505,9 @@ local function bindSpeedCharacter(char)
 	if not char then return end
 	local hum = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid", 10)
 	if hum then bindSpeedLockToHumanoid(hum) end
+	if noclipOn then
+		applyNoclipState(true)
+	end
 	if autoCamFixOn then
 		task.defer(fixCameraNow)
 	end
@@ -686,7 +717,7 @@ local function spawnMiniButton(kind)
 	local holder = Instance.new("Frame", MiniButtonsHolder)
 	holder.Name = "MiniHolder_" .. kind .. "_" .. tostring(miniCount)
 	holder.Size = UDim2.new(0, 166, 0, 38)
-	holder.Position = UDim2.new(0, 20 + ((miniCount - 1) % 3) * 174, 0, 120 + math.floor((miniCount - 1) / 3) * 46)
+	holder.Position = UDim2.new(0.5, -83, 0.25, 0)
 	holder.BackgroundTransparency = 1
 	holder.ZIndex = 245
 
@@ -760,7 +791,9 @@ local function spawnMiniButton(kind)
 		if kind == "engfix" then fixEngineNow(); refreshLabel(); return end
 		if kind == "aim" then aimOn = not aimOn
 		elseif kind == "fly" then flyOn = not flyOn
-		elseif kind == "noclip" then noclipOn = not noclipOn
+		elseif kind == "noclip" then
+			noclipOn = not noclipOn
+			applyNoclipState(noclipOn)
 		elseif kind == "xjump" then xJumpEnabled = not xJumpEnabled xJumpAirUsed = 0
 		elseif kind == "speed" then
 			speedEnabled = not speedEnabled
@@ -1091,7 +1124,9 @@ safeRun(function()
 		btn.MouseButton1Click:Connect(function()
 			local nextVal = not getter()
 			setter(nextVal)
-			if kind == "speed" and nextVal and player.Character then
+			if kind == "noclip" then
+				applyNoclipState(nextVal)
+			elseif kind == "speed" and nextVal and player.Character then
 				bindSpeedCharacter(player.Character)
 			end
 			paint()
@@ -1284,10 +1319,8 @@ safeRun(function()
 		if speedEnabled and hum and not flyOn and hum.WalkSpeed ~= speedValue then
 			hum.WalkSpeed = speedValue
 		end
-		if noclipOn then
-			for _, p in ipairs(char:GetDescendants()) do
-				if p:IsA("BasePart") then p.CanCollide = false end
-			end
+		if noclipOn ~= (_G.VrablovNoclipConn ~= nil) then
+			applyNoclipState(noclipOn)
 		end
 		if fullbrightOn then
 			Lighting.Brightness = 2
