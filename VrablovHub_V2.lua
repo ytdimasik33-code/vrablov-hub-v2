@@ -1,4 +1,4 @@
--- Vrablov Hub V2 | Complete Build with Gear on Every Mini-Button + X-Jump Count & Remove + Speed Gear Hold + Camera & Engine Fix + Stepped Noclip
+-- Vrablov Hub V2 | Complete Build with Gear on Every Mini-Button + X-Jump Count & Remove + Speed Gear Hold + Camera & Engine Fix + Smart Noclip Restore
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -379,30 +379,59 @@ local aimModes = { "Closest", "Farthest", "Random" }
 local aimModeIndex = 1
 local aimTargetMode = aimModes[aimModeIndex]
 
+local noclipSavedCollide = {}
+
+local function isAccessoryPart(part)
+	return part:FindFirstAncestorOfClass("Accessory") ~= nil
+end
+
 local function applyNoclipState(enabled)
 	if _G.VrablovNoclipConn then
 		pcall(function() _G.VrablovNoclipConn:Disconnect() end)
 		_G.VrablovNoclipConn = nil
 	end
+
+	local char = player.Character
 	if enabled then
-		_G.VrablovNoclipConn = RunService.Stepped:Connect(function()
-			local char = player.Character
-			if not char then return end
+		table.clear(noclipSavedCollide)
+		if char then
 			for _, p in ipairs(char:GetDescendants()) do
-				if p:IsA("BasePart") and p.CanCollide then
-					p.CanCollide = false
+				if p:IsA("BasePart") then
+					noclipSavedCollide[p] = p.CanCollide
+					if p.CanCollide then
+						p.CanCollide = false
+					end
+				end
+			end
+		end
+		_G.VrablovNoclipConn = RunService.Stepped:Connect(function()
+			local curChar = player.Character
+			if not curChar then return end
+			for _, p in ipairs(curChar:GetDescendants()) do
+				if p:IsA("BasePart") then
+					if noclipSavedCollide[p] == nil then
+						noclipSavedCollide[p] = p.CanCollide
+					end
+					if p.CanCollide then
+						p.CanCollide = false
+					end
 				end
 			end
 		end)
 	else
-		local char = player.Character
 		if char then
 			for _, p in ipairs(char:GetDescendants()) do
 				if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then
-					p.CanCollide = true
+					local prev = noclipSavedCollide[p]
+					if prev ~= nil then
+						p.CanCollide = prev
+					elseif isAccessoryPart(p) then
+						p.CanCollide = false
+					end
 				end
 			end
 		end
+		table.clear(noclipSavedCollide)
 	end
 end
 
@@ -459,7 +488,14 @@ local function fixEngineNow()
 	for _, obj in ipairs(char:GetDescendants()) do
 		if obj:IsA("BasePart") then
 			if not noclipOn then
-				obj.CanCollide = (obj.Name ~= "HumanoidRootPart")
+				local prev = noclipSavedCollide[obj]
+				if prev ~= nil then
+					obj.CanCollide = prev
+				elseif isAccessoryPart(obj) then
+					obj.CanCollide = false
+				elseif obj.Name ~= "HumanoidRootPart" then
+					obj.CanCollide = true
+				end
 			end
 			obj.Anchored = false
 			obj.AssemblyAngularVelocity = Vector3.zero
@@ -503,6 +539,7 @@ end
 
 local function bindSpeedCharacter(char)
 	if not char then return end
+	table.clear(noclipSavedCollide)
 	local hum = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid", 10)
 	if hum then bindSpeedLockToHumanoid(hum) end
 	if noclipOn then
